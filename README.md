@@ -1,174 +1,463 @@
-# Boll UI v7.20 — последний релиз
+#Boll UI v7.20 — Latest Release
 
-Пиксельная UI-библиотека для Roblox в духе Terraria. Это моя юишка.
+A Terraria-inspired pixel-style UI library for Roblox. Built with care, creativity, and a lot of work.
 
-*English: Boll UI is my pixel-style Roblox UI library with a loading screen, Boll UI Doctor, auto tab icons, notifications, configs and a hidden easter egg. Put the file into your injector's `workspace` folder and see "Быстрый старт" for the code.*
+---
 
-## Как я над ней работал
+🇬🇧 English Version
 
-Мне хотелось не пустую библиотеку, а уже готовую: с главной вкладкой, спектатором игроков, авторами и поиском. Все версии я проверял у себя и не выкладывал, потому что мне казалось, что этого мало.
+About Boll UI
 
-1. **6.5.2** — основа: вкладки, Main со спектатором, Credits, Doctor.
-2. **6.6.0** — мягче цвета и текст, тема Aurora, авто-иконки, загрузка на весь экран.
-3. **6.7.0** — моя картинка загрузки ожила: бегущая полоска и проценты.
-4. **6.8.0** — пиксельная картошка, свои иконки, минималистичная кнопка Boll, поиск функций.
-5. **6.9.0** — всё в стиле Terraria, Settings и Notifications вверху. Тут мне самому очень понравилось.
-6. **7.15** — пять команд.
-7. **7.16** — меню на верёвках, которые рвутся при увеличении, изменение размера, перевод.
-8. **7.20** — я проверил все версии и решил добавить одну пасхалку в духе Terraria.
+Boll UI is my own pixel-style Roblox UI library inspired by Terraria. It features a custom loading screen, Boll UI Doctor, automatic tab icons, notifications, configuration support, and a hidden easter egg.
 
-Моя цель — библиотека даже лучше Rayfield.
+This project is something I have spent a lot of time building, improving, and polishing. I wanted to create more than just another UI library — I wanted something with its own personality and visual identity.
 
-## Что внутри
+Development Journey
 
-- Экран загрузки: надпись Boll UI появляется, взлетает и пробивает потолок. 4 цвета по 6 оттенков.
-- Тема Terra, пиксельные кнопки, тогглы и ползунки.
-- Иконки вкладок подбираются по содержимому.
-- Вкладки Main (спектатор игроков), Credits и Search.
-- Уведомления с историей под колокольчиком.
-- Settings с размером меню (70–140%).
-- Кнопка Boll, которую можно двигать и закрепить в Doctor.
-- Boll UI Doctor: 3 тапа по картошке за 2 секунды.
-- Пасхалка. Иногда кто-то выглядывает из-за меню. Тапни по нему дважды за секунду.
+I didn't want to release an empty library. I wanted it to feel complete from the beginning, with a main tab, player spectator, credits, and search functionality. I tested different versions privately because I always felt there was something more I could improve.
 
-## Быстрый старт
+1. 6.5.2 — The foundation: tabs, Main with player spectator, Credits, and Doctor.
+2. 6.6.0 — Softer colors and typography, Aurora theme, automatic icons, and a fullscreen loading screen.
+3. 6.7.0 — Animated loading screen with a progress bar and percentages.
+4. 6.8.0 — Pixel potato, custom icons, minimalist Boll button, and function search.
+5. 6.9.0 — Full Terraria-inspired design, with Settings and Notifications at the top. One of my favorite versions.
+6. 7.15 — Five built-in commands.
+7. 7.16 — Rope-based menu design, resizing, and language support.
+8. 7.20 — A complete review of previous versions and a new Terraria-inspired easter egg.
 
-```lua
-getgenv().BollUI_NoAutoStart = true
-local BollUI = loadstring(readfile("Boll_UI_Gen3_v7.20.lua"))()
-local Window = BollUI:CreateWindow({Title = "Boll UI"})
-local Section = Window:CreateTab("Scripts"):CreateSection("Example")
-Section:CreateButton({Name = "Hello", Callback = function()
-    BollUI:Notify("Boll UI", "Hello!", 3)
-end})
-```
+My goal has always been to create a library that can stand alongside — and hopefully surpass — Rayfield.
 
-## Туториал
+What's Inside
 
-Во всех примерах `BollUI` и `Window` взяты из «Быстрого старта».
+- Animated Loading Screen: The Boll UI logo appears, launches upward, and breaks through the ceiling. Four color families with six shades each.
+- Terra Theme: Pixel-style buttons, toggles, and sliders.
+- Automatic Tab Icons: Icons are selected based on tab content.
+- Built-in Tabs: Main (player spectator), Credits, and Search.
+- Notifications: Notification history accessible through the bell icon.
+- Settings: Menu scaling from 70% to 140%.
+- Floating Boll Button: Movable and pinnable through Doctor.
+- Boll UI Doctor: Opened by tapping the potato logo three times within two seconds.
+- Hidden Easter Egg: Something occasionally peeks out from behind the menu. Tap it twice quickly to interact!
 
-### 1. Вкладки и секции
+What's Coming Next
 
-```lua
-local Tab = Window:CreateTab("Scripts")          -- иконка подберётся сама
-local Shop = Window:CreateTab("Shop", "coins")   -- или задайте свою
-local Section = Tab:CreateSection("Main stuff")  -- "Left", "Right" или "Full" вторым аргументом
-```
+The Case System is not included in v7.20 yet.
 
-Иконки: `dashboard`, `search`, `terminal`, `robot`, `eye`, `gear`, `coins`, `chevron`, `bell`.
+I've spent a long time developing this library, carefully working on its features, appearance, and details. After putting so much effort into this release, I need a little time to rest.
 
-### 2. Элементы
+But the next update is already planned!
 
-```lua
-Section:CreateButton({Name = "Click", Callback = function() print("click") end})
+I'm preparing a dedicated Case System, and I expect to release it within the next few hours. Thank you for your patience and for checking out Boll UI. More improvements are coming soon!
 
-local Toggle = Section:CreateToggle({Name = "Auto", Default = false,
-    Callback = function(on) print(on) end})
-Toggle:Set(true)      -- изменить из кода (без вызова Callback)
+Quick Start
+
+See the official project source for the current loading and initialization instructions.
+
+Tutorial
+
+In all examples, "BollUI" and "Window" refer to the library and window objects created during initialization.
+
+1. Tabs and Sections
+
+local Tab = Window:CreateTab("Scripts")
+local Shop = Window:CreateTab("Shop", "coins")
+local Section = Tab:CreateSection("Main stuff")
+
+Icons: "dashboard", "search", "terminal", "robot", "eye", "gear", "coins", "chevron", "bell".
+
+Section positions can be ""Left"", ""Right"", or ""Full"".
+
+2. Elements
+
+Section:CreateButton({
+    Name = "Click",
+    Callback = function()
+        print("click")
+    end
+})
+
+local Toggle = Section:CreateToggle({
+    Name = "Auto",
+    Default = false,
+    Callback = function(on)
+        print(on)
+    end
+})
+
+Toggle:Set(true)
 print(Toggle:Get())
 
-Section:CreateSlider({Name = "Value", Min = 0, Max = 100, Default = 50,
-    Callback = function(value) print(value) end})
+Section:CreateSlider({
+    Name = "Value",
+    Min = 0,
+    Max = 100,
+    Default = 50,
+    Callback = function(value)
+        print(value)
+    end
+})
 
-Section:CreateDropdown({Name = "Mode", Options = {"Easy", "Hard"}, Default = "Easy",
-    Callback = function(choice) print(choice) end})
+Section:CreateDropdown({
+    Name = "Mode",
+    Options = {"Easy", "Hard"},
+    Default = "Easy",
+    Callback = function(choice)
+        print(choice)
+    end
+})
 
-Section:CreateMultiDropdown({Name = "Items", Options = {"A", "B", "C"},
-    Callback = function(list) print(table.concat(list, ", ")) end})
+Section:CreateMultiDropdown({
+    Name = "Items",
+    Options = {"A", "B", "C"},
+    Callback = function(list)
+        print(table.concat(list, ", "))
+    end
+})
 
-Section:CreateTextbox({Name = "Nickname", Placeholder = "Type here",
-    Callback = function(text) print(text) end})
+Section:CreateTextbox({
+    Name = "Nickname",
+    Placeholder = "Type here",
+    Callback = function(text)
+        print(text)
+    end
+})
 
-Section:CreateKeybind({Name = "Action key", Default = Enum.KeyCode.E,
-    Callback = function(key) print(key.Name) end})
+Section:CreateKeybind({
+    Name = "Action key",
+    Default = Enum.KeyCode.E,
+    Callback = function(key)
+        print(key.Name)
+    end
+})
 
-Section:CreateColorPicker({Name = "Color", Default = Color3.new(1, 0, 0),
-    Callback = function(color) print(color) end})
+Section:CreateColorPicker({
+    Name = "Color",
+    Default = Color3.new(1, 0, 0),
+    Callback = function(color)
+        print(color)
+    end
+})
 
 Section:CreateParagraph({Content = "Any long text."})
 Section:CreateDivider()
-```
 
-### 3. Уведомления
+3. Notifications
 
-```lua
-BollUI:Notify("Title", "Message", 4)  -- 4 секунды, копия попадёт под колокольчик
-```
+BollUI:Notify("Title", "Message", 4)
 
-### 4. Цвет библиотеки: 69 оттенков
+The notification lasts four seconds and is also stored in the notification history.
 
-Сразу при запуске:
+4. Library Colors — 69 Shades
 
-```lua
-local Window = BollUI:CreateWindow({Title = "Boll UI", Palette = "Ruby"})
-```
+Set a palette when creating the window:
 
-Или на ходу:
+local Window = BollUI:CreateWindow({
+    Title = "Boll UI",
+    Palette = "Ruby"
+})
 
-```lua
-BollUI:CreatePaletteTheme("Mint")     -- по названию
-BollUI:CreatePaletteTheme("#FF8800")  -- или свой HEX
-```
+Or change it while running:
 
-Несколько примеров: `Ruby`, `Coral`, `Pink`, `Orange`, `Gold`, `Lemon`, `Emerald`, `Mint`, `Teal`, `Navy`, `Sky`, `Cyan`, `Indigo`, `Violet`, `Lavender`. Весь список:
+BollUI:CreatePaletteTheme("Mint")
+BollUI:CreatePaletteTheme("#FF8800")
 
-```lua
-for name, hex in pairs(BollUI:GetColorPalette()) do print(name, hex) end
-```
+Examples: "Ruby", "Coral", "Pink", "Orange", "Gold", "Lemon", "Emerald", "Mint", "Teal", "Navy", "Sky", "Cyan", "Indigo", "Violet", "Lavender".
 
-Готовые темы: `BollUI:SetTheme("Terra")`, а также `Midnight`, `Crimson`, `Aurora`. Чтобы дать выбор игроку, добавьте `Window:CreateThemeStudio(Section)`.
+Print the complete palette:
 
-### 5. Своя PNG-картинка
+for name, hex in pairs(BollUI:GetColorPalette()) do
+    print(name, hex)
+end
 
-`X` и `Y` — место на экране от 0 до 1000 (500, 500 — центр).
+Available themes:
 
-```lua
--- картинка из Roblox
-Window:AddImages({{Id = 123456789, X = 100, Y = 100, Width = 80, Height = 80}})
+BollUI:SetTheme("Terra")
+BollUI:SetTheme("Midnight")
+BollUI:SetTheme("Crimson")
+BollUI:SetTheme("Aurora")
 
--- свой PNG из папки workspace (нужен getcustomasset)
-Window:AddImages({{Id = getcustomasset("my.png"), X = 900, Y = 100, Width = 80, Height = 80,
-    Transparency = 0.2}})
-```
+To let users customize their theme, add Theme Studio:
 
-Замените `123456789` на ID своей картинки. Картинка остаётся на экране, даже когда меню закрыто.
+Window:CreateThemeStudio(Section)
 
-### 6. Оформление окна
+5. Custom PNG Images
 
-```lua
+"X" and "Y" represent screen positions from 0 to 1000. The position "(500, 500)" is the center.
+
+Window:AddImages({
+    {
+        Id = 123456789,
+        X = 100,
+        Y = 100,
+        Width = 80,
+        Height = 80
+    }
+})
+
+Custom PNG assets can also be supported by compatible environments.
+
+6. Window Appearance
+
 local Window = BollUI:CreateWindow({
     Title = "My Hub",
     Subtitle = "by me",
     Palette = "Emerald",
-    TabPosition = "Top",     -- "Left", "Top" или "Bottom"
-    Transparency = 200,      -- от 0 до 1000
-    Particles = true,        -- частицы
-    RPG = 10,                -- радужные рамки: 5, 10, 15 или 20
+    TabPosition = "Top",
+    Transparency = 200,
+    Particles = true,
+    RPG = 10,
     SplashColor = "green",
     SplashShade = 3,
 })
 
-BollUI:SetTitle("New name", "new subtitle")  -- сменить название на ходу
-BollUI:SetMotion({Speed = 1.5})              -- скорость анимаций
-```
+BollUI:SetTitle("New name", "new subtitle")
+BollUI:SetMotion({Speed = 1.5})
 
-## Команды и настройки
+Commands and Settings
 
-| Код | Что делает |
-|---|---|
-| `Window:SaveConfig()` / `Window:LoadConfig()` | сохраняет и загружает тогглы и ползунки |
-| `Window:AllOff()` | выключает все тогглы |
-| `Window:ResetPosition()` | возвращает окно и кнопку на место |
-| `Window:SetHotkey(Enum.KeyCode.X)` | клавиша показа меню (по умолчанию RightControl) |
-| `Window:SetScale(1.2)` | размер меню |
-| `Window:SetLanguage("ru")` | русские встроенные тексты, можно передать свою таблицу |
-| `SizeSetting = false` | убрать настройку размера |
-| `EasterEgg = false` | отключить пасхалку |
-| `SplashColor = "red"` | цвет загрузки: red, green, yellow, purple |
-| `SplashShade = 1` | оттенок от 1 (светлый) до 6 (тёмный) |
-| `LoadingStyle = "Picture"` | прежний экран загрузки с картинкой |
+Code| Description
+"Window:SaveConfig()" / "Window:LoadConfig()"| Save and load toggles and sliders
+"Window:AllOff()"| Turn off all toggles
+"Window:ResetPosition()"| Reset the window and floating button
+"Window:SetHotkey(Enum.KeyCode.X)"| Set the menu hotkey
+"Window:SetScale(1.2)"| Change menu scale
+"Window:SetLanguage("en")"| Set the interface language
+"SizeSetting = false"| Disable the size setting
+"EasterEgg = false"| Disable the easter egg
+"SplashColor = "red""| Loading screen color
+"SplashShade = 1"| Shade from 1 (light) to 6 (dark)
+"LoadingStyle = "Picture""| Use the previous picture loading style
 
-## Нужно от инжектора
+---
 
-`getcustomasset` и `writefile` только для загрузки с картинкой, `readfile` и `writefile` для конфигов.
- 
+🇷🇺 Русская версия
+
+О Boll UI
+
+Boll UI — моя собственная пиксельная UI-библиотека для Roblox в тематике Terraria. В ней есть авторский экран загрузки, Boll UI Doctor, автоматические иконки вкладок, уведомления, конфигурации и скрытая пасхалка.
+
+Это проект, в который вложено действительно много времени и сил. Мне хотелось создать не очередную обычную библиотеку, а интерфейс со своим характером, стилем и атмосферой.
+
+История разработки
+
+Мне не хотелось выпускать пустую библиотеку. Я хотел, чтобы она уже с самого начала ощущалась полноценной: с главной вкладкой, спектатором игроков, информацией об авторах и поиском.
+
+Я долго проверял разные версии и не публиковал их, потому что постоянно находил, что ещё можно улучшить.
+
+1. 6.5.2 — Основа: вкладки, Main со спектатором игроков, Credits и Doctor.
+2. 6.6.0 — Более мягкие цвета и текст, тема Aurora, автоматические иконки и полноэкранная загрузка.
+3. 6.7.0 — Анимированный экран загрузки с полоской прогресса и процентами.
+4. 6.8.0 — Пиксельная картошка, собственные иконки, минималистичная кнопка Boll и поиск функций.
+5. 6.9.0 — Полностью Terraria-стиль, Settings и Notifications сверху. Одна из моих любимых версий.
+6. 7.15 — Пять встроенных команд.
+7. 7.16 — Меню на верёвках, которые рвутся при увеличении, изменение размера и поддержка перевода.
+8. 7.20 — Проверка предыдущих версий и новая пасхалка в духе Terraria.
+
+Моя цель — создать библиотеку, которая сможет конкурировать с Rayfield и, возможно, даже превзойти её.
+
+Что внутри
+
+- Экран загрузки: надпись Boll UI появляется, взлетает и пробивает потолок. Четыре цветовые гаммы по шесть оттенков.
+- Тема Terra: пиксельные кнопки, тогглы и ползунки.
+- Автоматические иконки: библиотека самостоятельно подбирает иконки для вкладок.
+- Встроенные вкладки: Main (спектатор игроков), Credits и Search.
+- Уведомления: история уведомлений под иконкой колокольчика.
+- Settings: изменение размера меню от 70% до 140%.
+- Плавающая кнопка Boll: её можно перемещать и закреплять через Doctor.
+- Boll UI Doctor: открывается тремя нажатиями на картошку за две секунды.
+- Скрытая пасхалка: иногда кто-то выглядывает из-за меню. Быстро нажми на него дважды, чтобы взаимодействовать!
+
+Что появится в следующем обновлении
+
+Кейс-система пока отсутствует в версии 7.20.
+
+Я очень долго работал над этой библиотекой, постепенно создавая её внешний вид, функциональность и множество мелких деталей. В этот проект вложено немало времени и усилий, поэтому после такого большого этапа разработки мне нужно немного отдохнуть.
+
+Но это ненадолго!
+
+Уже готовится следующая часть проекта — полноценная кейс-система. Планирую выпустить обновление в течение ближайших нескольких часов.
+
+Спасибо всем, кто интересуется Boll UI и следит за развитием проекта. Это ещё не конец — впереди много интересного!
+
+Быстрый старт
+
+Актуальные инструкции по загрузке и инициализации находятся в исходнике проекта.
+
+Туториал
+
+Во всех примерах "BollUI" и "Window" — это объекты библиотеки и окна, созданные при инициализации.
+
+1. Вкладки и секции
+
+local Tab = Window:CreateTab("Scripts")
+local Shop = Window:CreateTab("Shop", "coins")
+local Section = Tab:CreateSection("Main stuff")
+
+Иконки: "dashboard", "search", "terminal", "robot", "eye", "gear", "coins", "chevron", "bell".
+
+Положение секции можно указать как ""Left"", ""Right"" или ""Full"".
+
+2. Элементы
+
+Section:CreateButton({
+    Name = "Click",
+    Callback = function()
+        print("click")
+    end
+})
+
+local Toggle = Section:CreateToggle({
+    Name = "Auto",
+    Default = false,
+    Callback = function(on)
+        print(on)
+    end
+})
+
+Toggle:Set(true)
+print(Toggle:Get())
+
+Section:CreateSlider({
+    Name = "Value",
+    Min = 0,
+    Max = 100,
+    Default = 50,
+    Callback = function(value)
+        print(value)
+    end
+})
+
+Section:CreateDropdown({
+    Name = "Mode",
+    Options = {"Easy", "Hard"},
+    Default = "Easy",
+    Callback = function(choice)
+        print(choice)
+    end
+})
+
+Section:CreateMultiDropdown({
+    Name = "Items",
+    Options = {"A", "B", "C"},
+    Callback = function(list)
+        print(table.concat(list, ", "))
+    end
+})
+
+Section:CreateTextbox({
+    Name = "Nickname",
+    Placeholder = "Type here",
+    Callback = function(text)
+        print(text)
+    end
+})
+
+Section:CreateKeybind({
+    Name = "Action key",
+    Default = Enum.KeyCode.E,
+    Callback = function(key)
+        print(key.Name)
+    end
+})
+
+Section:CreateColorPicker({
+    Name = "Color",
+    Default = Color3.new(1, 0, 0),
+    Callback = function(color)
+        print(color)
+    end
+})
+
+Section:CreateParagraph({Content = "Any long text."})
+Section:CreateDivider()
+
+3. Уведомления
+
+BollUI:Notify("Title", "Message", 4)
+
+Уведомление отображается четыре секунды, а его копия сохраняется в истории под колокольчиком.
+
+4. Цвета библиотеки — 69 оттенков
+
+Установить палитру при создании окна:
+
+local Window = BollUI:CreateWindow({
+    Title = "Boll UI",
+    Palette = "Ruby"
+})
+
+Или изменить её во время работы:
+
+BollUI:CreatePaletteTheme("Mint")
+BollUI:CreatePaletteTheme("#FF8800")
+
+Примеры: "Ruby", "Coral", "Pink", "Orange", "Gold", "Lemon", "Emerald", "Mint", "Teal", "Navy", "Sky", "Cyan", "Indigo", "Violet", "Lavender".
+
+Вывести всю палитру:
+
+for name, hex in pairs(BollUI:GetColorPalette()) do
+    print(name, hex)
+end
+
+Готовые темы:
+
+BollUI:SetTheme("Terra")
+BollUI:SetTheme("Midnight")
+BollUI:SetTheme("Crimson")
+BollUI:SetTheme("Aurora")
+
+Чтобы дать пользователю возможность настраивать тему, добавьте Theme Studio:
+
+Window:CreateThemeStudio(Section)
+
+5. Свои PNG-картинки
+
+"X" и "Y" — координаты на экране от 0 до 1000. Центр экрана — "(500, 500)".
+
+Window:AddImages({
+    {
+        Id = 123456789,
+        X = 100,
+        Y = 100,
+        Width = 80,
+        Height = 80
+    }
+})
+
+Также предусмотрена поддержка собственных PNG-ресурсов в совместимых окружениях.
+
+6. Оформление окна
+
+local Window = BollUI:CreateWindow({
+    Title = "My Hub",
+    Subtitle = "by me",
+    Palette = "Emerald",
+    TabPosition = "Top",
+    Transparency = 200,
+    Particles = true,
+    RPG = 10,
+    SplashColor = "green",
+    SplashShade = 3,
+})
+
+BollUI:SetTitle("New name", "new subtitle")
+BollUI:SetMotion({Speed = 1.5})
+
+Команды и настройки
+
+Код| Что делает
+"Window:SaveConfig()" / "Window:LoadConfig()"| Сохраняет и загружает тогглы и ползунки
+"Window:AllOff()"| Выключает все тогглы
+"Window:ResetPosition()"| Возвращает окно и кнопку на место
+"Window:SetHotkey(Enum.KeyCode.X)"| Назначает клавишу показа меню
+"Window:SetScale(1.2)"| Изменяет размер меню
+"Window:SetLanguage("ru")"| Включает русский язык интерфейса
+"SizeSetting = false"| Убирает настройку размера
+"EasterEgg = false"| Отключает пасхалку
+"SplashColor = "red""| Цвет экрана загрузки
+"SplashShade = 1"| Оттенок от 1 (светлый) до 6 (тёмный)
+"LoadingStyle = "Picture""| Прежний экран загрузки с картинкой
+
+---
+
+Boll UI v7.20 — это только начало. Спасибо, что следите за проектом!
