@@ -1,31 +1,31 @@
-#Boll UI v7.20 — Latest Release
+BOLL UI v7.20 — Latest Release
 
-A Terraria-inspired pixel-style UI library for Roblox. Built with care, creativity, and a lot of work.
+A Terraria-inspired pixel-style UI library for Roblox. Built with creativity, dedication, and countless hours of development.
 
 ---
 
-🇬🇧 English Version
+🇬🇧 BOLL UI — ENGLISH VERSION
 
 About Boll UI
 
 Boll UI is my own pixel-style Roblox UI library inspired by Terraria. It features a custom loading screen, Boll UI Doctor, automatic tab icons, notifications, configuration support, and a hidden easter egg.
 
-This project is something I have spent a lot of time building, improving, and polishing. I wanted to create more than just another UI library — I wanted something with its own personality and visual identity.
+I wanted to create more than just another UI library. I wanted something with its own personality, visual identity, and atmosphere.
 
 Development Journey
 
 I didn't want to release an empty library. I wanted it to feel complete from the beginning, with a main tab, player spectator, credits, and search functionality. I tested different versions privately because I always felt there was something more I could improve.
 
 1. 6.5.2 — The foundation: tabs, Main with player spectator, Credits, and Doctor.
-2. 6.6.0 — Softer colors and typography, Aurora theme, automatic icons, and a fullscreen loading screen.
+2. 6.6.0 — Softer colors and typography, Aurora theme, automatic icons, and fullscreen loading.
 3. 6.7.0 — Animated loading screen with a progress bar and percentages.
 4. 6.8.0 — Pixel potato, custom icons, minimalist Boll button, and function search.
-5. 6.9.0 — Full Terraria-inspired design, with Settings and Notifications at the top. One of my favorite versions.
+5. 6.9.0 — Full Terraria-inspired design, with Settings and Notifications at the top.
 6. 7.15 — Five built-in commands.
 7. 7.16 — Rope-based menu design, resizing, and language support.
 8. 7.20 — A complete review of previous versions and a new Terraria-inspired easter egg.
 
-My goal has always been to create a library that can stand alongside — and hopefully surpass — Rayfield.
+My goal is to create a library that can compete with — and hopefully surpass — Rayfield.
 
 What's Inside
 
@@ -43,15 +43,29 @@ What's Coming Next
 
 The Case System is not included in v7.20 yet.
 
-I've spent a long time developing this library, carefully working on its features, appearance, and details. After putting so much effort into this release, I need a little time to rest.
+I've spent a very long time developing this library, carefully working on its features, appearance, and details. A lot of time and effort went into making this release what it is today.
+
+After such a long development process, I need a little time to rest.
 
 But the next update is already planned!
 
-I'm preparing a dedicated Case System, and I expect to release it within the next few hours. Thank you for your patience and for checking out Boll UI. More improvements are coming soon!
+I'm preparing a dedicated Case System, and I plan to release the update within the next few hours.
+
+Thank you for your patience and for supporting Boll UI. More improvements are coming soon!
 
 Quick Start
 
-See the official project source for the current loading and initialization instructions.
+getgenv().BollUI_NoAutoStart = true
+local BollUI = loadstring(readfile("Boll_UI_Gen3_v7.20.lua"))()
+local Window = BollUI:CreateWindow({Title = "Boll UI"})
+local Section = Window:CreateTab("Scripts"):CreateSection("Example")
+
+Section:CreateButton({
+    Name = "Hello",
+    Callback = function()
+        BollUI:Notify("Boll UI", "Hello!", 3)
+    end
+})
 
 Tutorial
 
@@ -69,19 +83,12 @@ Section positions can be ""Left"", ""Right"", or ""Full"".
 
 2. Elements
 
-Section:CreateButton({
-    Name = "Click",
-    Callback = function()
-        print("click")
-    end
-})
+Section:CreateButton({Name = "Click", Callback = function() print("click") end})
 
 local Toggle = Section:CreateToggle({
     Name = "Auto",
     Default = false,
-    Callback = function(on)
-        print(on)
-    end
+    Callback = function(on) print(on) end
 })
 
 Toggle:Set(true)
@@ -92,50 +99,38 @@ Section:CreateSlider({
     Min = 0,
     Max = 100,
     Default = 50,
-    Callback = function(value)
-        print(value)
-    end
+    Callback = function(value) print(value) end
 })
 
 Section:CreateDropdown({
     Name = "Mode",
     Options = {"Easy", "Hard"},
     Default = "Easy",
-    Callback = function(choice)
-        print(choice)
-    end
+    Callback = function(choice) print(choice) end
 })
 
 Section:CreateMultiDropdown({
     Name = "Items",
     Options = {"A", "B", "C"},
-    Callback = function(list)
-        print(table.concat(list, ", "))
-    end
+    Callback = function(list) print(table.concat(list, ", ")) end
 })
 
 Section:CreateTextbox({
     Name = "Nickname",
     Placeholder = "Type here",
-    Callback = function(text)
-        print(text)
-    end
+    Callback = function(text) print(text) end
 })
 
 Section:CreateKeybind({
     Name = "Action key",
     Default = Enum.KeyCode.E,
-    Callback = function(key)
-        print(key.Name)
-    end
+    Callback = function(key) print(key.Name) end
 })
 
 Section:CreateColorPicker({
     Name = "Color",
     Default = Color3.new(1, 0, 0),
-    Callback = function(color)
-        print(color)
-    end
+    Callback = function(color) print(color) end
 })
 
 Section:CreateParagraph({Content = "Any long text."})
@@ -194,7 +189,20 @@ Window:AddImages({
     }
 })
 
-Custom PNG assets can also be supported by compatible environments.
+For custom PNG assets:
+
+Window:AddImages({
+    {
+        Id = getcustomasset("my.png"),
+        X = 900,
+        Y = 100,
+        Width = 80,
+        Height = 80,
+        Transparency = 0.2
+    }
+})
+
+Replace "123456789" with your image ID. Images remain visible even when the menu is closed.
 
 6. Window Appearance
 
@@ -221,22 +229,26 @@ Code| Description
 "Window:ResetPosition()"| Reset the window and floating button
 "Window:SetHotkey(Enum.KeyCode.X)"| Set the menu hotkey
 "Window:SetScale(1.2)"| Change menu scale
-"Window:SetLanguage("en")"| Set the interface language
+"Window:SetLanguage("ru")"| Set Russian interface texts
 "SizeSetting = false"| Disable the size setting
 "EasterEgg = false"| Disable the easter egg
 "SplashColor = "red""| Loading screen color
 "SplashShade = 1"| Shade from 1 (light) to 6 (dark)
 "LoadingStyle = "Picture""| Use the previous picture loading style
 
+Executor Requirements
+
+"getcustomasset" and "writefile" are used for custom image loading. "readfile" and "writefile" are used for configurations.
+
 ---
 
-🇷🇺 Русская версия
+🇷🇺 BOLL UI — РУССКАЯ ВЕРСИЯ
 
-О Boll UI
+О библиотеке
 
 Boll UI — моя собственная пиксельная UI-библиотека для Roblox в тематике Terraria. В ней есть авторский экран загрузки, Boll UI Doctor, автоматические иконки вкладок, уведомления, конфигурации и скрытая пасхалка.
 
-Это проект, в который вложено действительно много времени и сил. Мне хотелось создать не очередную обычную библиотеку, а интерфейс со своим характером, стилем и атмосферой.
+Мне хотелось создать не очередную обычную библиотеку, а интерфейс со своим характером, стилем и атмосферой.
 
 История разработки
 
@@ -271,7 +283,9 @@ Boll UI — моя собственная пиксельная UI-библиот
 
 Кейс-система пока отсутствует в версии 7.20.
 
-Я очень долго работал над этой библиотекой, постепенно создавая её внешний вид, функциональность и множество мелких деталей. В этот проект вложено немало времени и усилий, поэтому после такого большого этапа разработки мне нужно немного отдохнуть.
+Я очень долго работал над этой библиотекой, постепенно создавая её внешний вид, функциональность и множество мелких деталей. В этот проект вложено действительно много времени и сил.
+
+После такого долгого этапа разработки мне нужно немного отдохнуть.
 
 Но это ненадолго!
 
@@ -281,7 +295,17 @@ Boll UI — моя собственная пиксельная UI-библиот
 
 Быстрый старт
 
-Актуальные инструкции по загрузке и инициализации находятся в исходнике проекта.
+getgenv().BollUI_NoAutoStart = true
+local BollUI = loadstring(readfile("Boll_UI_Gen3_v7.20.lua"))()
+local Window = BollUI:CreateWindow({Title = "Boll UI"})
+local Section = Window:CreateTab("Scripts"):CreateSection("Example")
+
+Section:CreateButton({
+    Name = "Hello",
+    Callback = function()
+        BollUI:Notify("Boll UI", "Hello!", 3)
+    end
+})
 
 Туториал
 
@@ -299,19 +323,12 @@ local Section = Tab:CreateSection("Main stuff")
 
 2. Элементы
 
-Section:CreateButton({
-    Name = "Click",
-    Callback = function()
-        print("click")
-    end
-})
+Section:CreateButton({Name = "Click", Callback = function() print("click") end})
 
 local Toggle = Section:CreateToggle({
     Name = "Auto",
     Default = false,
-    Callback = function(on)
-        print(on)
-    end
+    Callback = function(on) print(on) end
 })
 
 Toggle:Set(true)
@@ -322,50 +339,38 @@ Section:CreateSlider({
     Min = 0,
     Max = 100,
     Default = 50,
-    Callback = function(value)
-        print(value)
-    end
+    Callback = function(value) print(value) end
 })
 
 Section:CreateDropdown({
     Name = "Mode",
     Options = {"Easy", "Hard"},
     Default = "Easy",
-    Callback = function(choice)
-        print(choice)
-    end
+    Callback = function(choice) print(choice) end
 })
 
 Section:CreateMultiDropdown({
     Name = "Items",
     Options = {"A", "B", "C"},
-    Callback = function(list)
-        print(table.concat(list, ", "))
-    end
+    Callback = function(list) print(table.concat(list, ", ")) end
 })
 
 Section:CreateTextbox({
     Name = "Nickname",
     Placeholder = "Type here",
-    Callback = function(text)
-        print(text)
-    end
+    Callback = function(text) print(text) end
 })
 
 Section:CreateKeybind({
     Name = "Action key",
     Default = Enum.KeyCode.E,
-    Callback = function(key)
-        print(key.Name)
-    end
+    Callback = function(key) print(key.Name) end
 })
 
 Section:CreateColorPicker({
     Name = "Color",
     Default = Color3.new(1, 0, 0),
-    Callback = function(color)
-        print(color)
-    end
+    Callback = function(color) print(color) end
 })
 
 Section:CreateParagraph({Content = "Any long text."})
@@ -424,7 +429,20 @@ Window:AddImages({
     }
 })
 
-Также предусмотрена поддержка собственных PNG-ресурсов в совместимых окружениях.
+Свои PNG-файлы:
+
+Window:AddImages({
+    {
+        Id = getcustomasset("my.png"),
+        X = 900,
+        Y = 100,
+        Width = 80,
+        Height = 80,
+        Transparency = 0.2
+    }
+})
+
+Замените "123456789" на ID своей картинки. Картинка остаётся на экране, даже когда меню закрыто.
 
 6. Оформление окна
 
@@ -458,6 +476,10 @@ BollUI:SetMotion({Speed = 1.5})
 "SplashShade = 1"| Оттенок от 1 (светлый) до 6 (тёмный)
 "LoadingStyle = "Picture""| Прежний экран загрузки с картинкой
 
+Требования окружения
+
+"getcustomasset" и "writefile" используются для загрузки собственных картинок. "readfile" и "writefile" используются для работы с конфигурациями.
+
 ---
 
-Boll UI v7.20 — это только начало. Спасибо, что следите за проектом!
+BOLL UI v7.20 — это только начало. Спасибо, что следите за проектом!
