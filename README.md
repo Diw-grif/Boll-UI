@@ -1,4 +1,4 @@
-BOLL UI v7.20 — Latest Release
+# BOLL UI v7.20 — Latest Release
 
 A Terraria-inspired pixel-style UI library for Roblox. Built with creativity, dedication, and countless hours of development.
 
