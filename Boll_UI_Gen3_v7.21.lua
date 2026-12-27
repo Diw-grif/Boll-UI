@@ -2,7 +2,7 @@
     Boll UI v7.21
 ]]
 
-local BOLL_BUILD = "7.21-r5"
+local BOLL_BUILD = "7.21-r6"
 local previousBollUI
 pcall(function()
     local environment = _G
@@ -2126,11 +2126,14 @@ function BollUI:CreateWindow(options)
     end)
     self.ToggleButton = toggle
 
-    -- Dragging uses the same root.Position channel as the window animations.
-    -- Animation-owned motion temporarily locks dragging; inertia is cancelled on every new press.
-    local dragging, dragInput, dragTouch, dragStart, startPos
+    -- Injector-friendly dragging: track pointer movement through UserInputService,
+    -- estimate release velocity from recent samples, then coast on Heartbeat.
+    -- Position is written by only one owner at a time (drag, inertia, or animation).
+    local dragging, dragTouch, dragStart, startPos
     local lastDragPosition, lastDragClock, dragVelocity
     local inertiaConnection
+    local RunService = game:GetService("RunService")
+
     local function stopInertia()
         if inertiaConnection then
             inertiaConnection:Disconnect()
@@ -2138,45 +2141,68 @@ function BollUI:CreateWindow(options)
         end
         dragVelocity = Vector2.zero
     end
+
     local function finishDrag()
         if not dragging then return end
         dragging = false
         dragTouch = nil
-        if not dragVelocity or dragVelocity.Magnitude < 35 then
+
+        local velocity = dragVelocity or Vector2.zero
+        local speed = velocity.Magnitude
+        if speed < 45 then
             stopInertia()
             return
         end
-        local velocity = Vector2.new(
-            math.clamp(dragVelocity.X, -1500, 1500),
-            math.clamp(dragVelocity.Y, -1500, 1500)
-        )
-        local RunService = game:GetService("RunService")
+
+        -- Keep a sensible cap for high polling-rate / executor input spikes.
+        if speed > 1900 then
+            velocity = velocity.Unit * 1900
+        end
+
+        stopInertia()
+        local coastVelocity = velocity
+        local coastAlive = true
         inertiaConnection = RunService.Heartbeat:Connect(function(dt)
+            if not coastAlive then return end
             if not root.Parent or not root.Visible or dt <= 0 then
+                coastAlive = false
                 stopInertia()
                 return
             end
             if root:GetAttribute("BollPositionTweenActive") then
+                coastAlive = false
                 stopInertia()
                 return
             end
-            local decay = math.exp(-7.5 * math.min(dt, 0.1))
-            velocity *= decay
-            if velocity.Magnitude < 22 then
+
+            dt = math.min(dt, 1 / 20)
+            local decay = math.exp(-5.4 * dt)
+            coastVelocity *= decay
+
+            if coastVelocity.Magnitude < 28 then
+                coastAlive = false
                 stopInertia()
                 return
             end
+
             local position = root.Position
-            root.Position = UDim2.new(position.X.Scale, position.X.Offset + velocity.X * dt,
-                position.Y.Scale, position.Y.Offset + velocity.Y * dt)
+            root.Position = UDim2.new(
+                position.X.Scale, position.X.Offset + coastVelocity.X * dt,
+                position.Y.Scale, position.Y.Offset + coastVelocity.Y * dt
+            )
             clampRootToViewport(lastViewport)
         end)
     end
 
     top.InputBegan:Connect(function(input)
-        if input.UserInputType ~= Enum.UserInputType.MouseButton1
-            and input.UserInputType ~= Enum.UserInputType.Touch then return end
+        local inputType = input.UserInputType
+        if inputType ~= Enum.UserInputType.MouseButton1
+            and inputType ~= Enum.UserInputType.Touch then
+            return
+        end
         if root:GetAttribute("BollPositionTweenActive") then return end
+
+        -- A fresh drag always takes ownership from an existing coast.
         stopInertia()
         dragging = true
         dragTouch = input
@@ -2186,32 +2212,52 @@ function BollUI:CreateWindow(options)
         lastDragClock = os.clock()
         dragVelocity = Vector2.zero
     end)
-    top.InputChanged:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseMovement
-            or input.UserInputType == Enum.UserInputType.Touch then
-            dragInput = input
-        end
-    end)
+
     trackConnection(self, UserInputService.InputChanged:Connect(function(input)
-        if not dragging or root:GetAttribute("BollPositionTweenActive") then return end
-        local isTouchMove = dragTouch and dragTouch.UserInputType == Enum.UserInputType.Touch
-            and input == dragTouch
-        local isMouseMove = dragTouch and dragTouch.UserInputType == Enum.UserInputType.MouseButton1
-            and input.UserInputType == Enum.UserInputType.MouseMovement
-        if isTouchMove or isMouseMove then
-            local delta = input.Position - dragStart
-            root.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X,
-                startPos.Y.Scale, startPos.Y.Offset + delta.Y)
-            local now = os.clock()
-            local elapsed = math.max(1 / 240, now - (lastDragClock or now))
-            local instantaneous = (input.Position - (lastDragPosition or input.Position)) / elapsed
-            dragVelocity = (dragVelocity or Vector2.zero):Lerp(instantaneous, 0.42)
-            lastDragPosition, lastDragClock = input.Position, now
-            clampRootToViewport(lastViewport)
+        if not dragging then return end
+        if root:GetAttribute("BollPositionTweenActive") then
+            dragging = false
+            dragTouch = nil
+            stopInertia()
+            return
         end
+
+        local isTouchMove = dragTouch
+            and dragTouch.UserInputType == Enum.UserInputType.Touch
+            and input == dragTouch
+        local isMouseMove = dragTouch
+            and dragTouch.UserInputType == Enum.UserInputType.MouseButton1
+            and input.UserInputType == Enum.UserInputType.MouseMovement
+
+        if not (isTouchMove or isMouseMove) then return end
+
+        local pointerPosition = input.Position
+        local delta = pointerPosition - dragStart
+        root.Position = UDim2.new(
+            startPos.X.Scale, startPos.X.Offset + delta.X,
+            startPos.Y.Scale, startPos.Y.Offset + delta.Y
+        )
+
+        local now = os.clock()
+        local elapsed = math.max(1 / 240, now - (lastDragClock or now))
+        local instantaneous = (pointerPosition - (lastDragPosition or pointerPosition)) / elapsed
+
+        -- Frame-rate independent smoothing keeps short drags responsive.
+        local alpha = 1 - math.exp(-18 * elapsed)
+        dragVelocity = (dragVelocity or Vector2.zero):Lerp(instantaneous, alpha)
+        lastDragPosition = pointerPosition
+        lastDragClock = now
+
+        clampRootToViewport(lastViewport)
     end))
+
     trackConnection(self, UserInputService.InputEnded:Connect(function(input)
-        if dragging and dragTouch and input.UserInputType == dragTouch.UserInputType then
+        if not dragging or not dragTouch then return end
+        local sameTouch = dragTouch.UserInputType == Enum.UserInputType.Touch
+            and input == dragTouch
+        local mouseReleased = dragTouch.UserInputType == Enum.UserInputType.MouseButton1
+            and input.UserInputType == Enum.UserInputType.MouseButton1
+        if sameTouch or mouseReleased then
             finishDrag()
         end
     end))
@@ -6384,6 +6430,17 @@ do
             badge.Visible = window.ActiveTab ~= inbox
             refresh()
         end
+
+        -- Auto-clear only the unread dot every 40 seconds. Keep _history intact
+        -- so messages remain available when the user opens the bell tab later.
+        task.spawn(function()
+            while window.Gui and window.Gui.Parent do
+                task.wait(40)
+                if not window.Gui or not window.Gui.Parent then break end
+                badge.Visible = false
+            end
+        end)
+
         local selectTab = window.SelectTab
         function window:SelectTab(name)
             if name == "Notifications" then badge.Visible = false end
@@ -6533,112 +6590,208 @@ do
         end
 
         local root, gui = window.Root, window.Gui
-        local scale, falling, home, drop = 1, false, nil, nil
+        local scale, falling = 1, false
+        local fallOrigin
         local enlargeCount = 0
-        local offsetTween
+        local positionTween, rotationTween
+        local motionToken = 0
 
-        local function play(seconds, style, direction, goal)
-            local motion = TweenService:Create(root, TweenInfo.new(seconds, style, direction), goal)
-            motion:Play()
-            return motion
-        end
-
-        local function cancelOffsetTween()
-            if offsetTween then
-                offsetTween:Cancel()
-                offsetTween = nil
+        local function cancelMotion()
+            motionToken += 1
+            if positionTween then
+                pcall(function() positionTween:Cancel() end)
+                positionTween = nil
             end
+            if rotationTween then
+                pcall(function() rotationTween:Cancel() end)
+                rotationTween = nil
+            end
+            root:SetAttribute("BollPositionTweenActive", false)
+            return motionToken
         end
 
-        local function moveTo(position, seconds)
-            cancelOffsetTween()
+        local function tweenPosition(target, seconds, style, direction, token)
+            if token ~= motionToken or not root.Parent then return false end
+            if positionTween then
+                pcall(function() positionTween:Cancel() end)
+                positionTween = nil
+            end
             root:SetAttribute("BollPositionTweenActive", true)
-            offsetTween = play(seconds or 0.22, Enum.EasingStyle.Quad,
-                Enum.EasingDirection.Out, {Position = position})
-            local thisTween = offsetTween
-            thisTween.Completed:Connect(function(state)
-                if offsetTween == thisTween then
-                    offsetTween = nil
-                    root:SetAttribute("BollPositionTweenActive", false)
+            local tw = TweenService:Create(root,
+                TweenInfo.new(seconds, style or Enum.EasingStyle.Quad,
+                    direction or Enum.EasingDirection.Out),
+                {Position = target})
+            positionTween = tw
+            tw:Play()
+            local state = tw.Completed:Wait()
+            if positionTween == tw then positionTween = nil end
+            return token == motionToken and state == Enum.PlaybackState.Completed
+        end
+
+        local function tweenRotation(target, seconds, style, direction, token)
+            if token ~= motionToken or not root.Parent then return false end
+            if rotationTween then
+                pcall(function() rotationTween:Cancel() end)
+                rotationTween = nil
+            end
+            local tw = TweenService:Create(root,
+                TweenInfo.new(seconds, style or Enum.EasingStyle.Quad,
+                    direction or Enum.EasingDirection.Out),
+                {Rotation = target})
+            rotationTween = tw
+            tw:Play()
+            local state = tw.Completed:Wait()
+            if rotationTween == tw then rotationTween = nil end
+            return token == motionToken and state == Enum.PlaybackState.Completed
+        end
+
+        local function setMotionActive(active)
+            root:SetAttribute("BollPositionTweenActive", active)
+        end
+
+        local function availableDrop(position)
+            local viewport = gui.AbsoluteSize
+            local absolute = root.AbsolutePosition - gui.AbsolutePosition
+            local size = root.AbsoluteSize
+            local below = math.max(0, viewport.Y - (absolute.Y + size.Y) - 14)
+            local above = math.max(0, absolute.Y - 14)
+            -- Prefer a downward drop, but never let the menu leave the viewport.
+            if below >= 34 then
+                return math.min(92, below), 1
+            elseif above >= 34 then
+                return math.min(48, above), -1
+            end
+            return 0, 1
+        end
+
+        local function playSmallScaleMotion()
+            local token = cancelMotion()
+            local rest = root.Position
+            setMotionActive(true)
+            task.spawn(function()
+                local distance, sign = availableDrop(rest)
+                if distance <= 0 then
+                    setMotionActive(false)
+                    return
                 end
+                local nudge = math.min(10, distance * 0.22) * sign
+                if not tweenPosition(rest + UDim2.fromOffset(0, nudge), 0.18,
+                    Enum.EasingStyle.Sine, Enum.EasingDirection.Out, token) then
+                    return
+                end
+                tweenPosition(rest, 0.30, Enum.EasingStyle.Quint,
+                    Enum.EasingDirection.Out, token)
+                if token == motionToken then setMotionActive(false) end
             end)
         end
 
-        local function unroll(fromCurrentPosition)
-            if falling or not root.Visible then return end
-            cancelOffsetTween()
-            if drop then
-                drop:Cancel()
+        local function unroll()
+            if falling or not root.Visible or not root.Parent then return end
+            local token = cancelMotion()
+            local rest = root.Position
+            setMotionActive(true)
+            -- A continuous two-part float: no off-screen start position and no stale
+            -- cached "home" coordinate, so opening after dragging stays where expected.
+            task.spawn(function()
+                if not tweenPosition(rest + UDim2.fromOffset(0, -22), 0.42,
+                    Enum.EasingStyle.Quint, Enum.EasingDirection.Out, token) then
+                    return
+                end
+                tweenPosition(rest, 0.72, Enum.EasingStyle.Sine,
+                    Enum.EasingDirection.InOut, token)
+                if token == motionToken then setMotionActive(false) end
+            end)
+        end
+
+        root:GetPropertyChangedSignal("Visible"):Connect(function()
+            if root.Visible then
+                unroll()
             else
-                home = root.Position
+                cancelMotion()
+                if fallOrigin and root.Parent then root.Position = fallOrigin end
+                fallOrigin = nil
+                root.Rotation = 0
+                falling = false
             end
-            root:SetAttribute("BollPositionTweenActive", true)
-            if not fromCurrentPosition then
-                root.Position = home - UDim2.fromOffset(0, 600)
-            end
-            drop = play(0.9, Enum.EasingStyle.Back, Enum.EasingDirection.Out, {Position = home})
-            local thisDrop = drop
-            thisDrop.Completed:Connect(function(state)
-                if drop == thisDrop and state == Enum.PlaybackState.Completed then
-                    drop = nil
-                    root:SetAttribute("BollPositionTweenActive", false)
-                elseif drop == thisDrop and state == Enum.PlaybackState.Cancelled then
-                    drop = nil
-                end
-            end)
-        end
-
-        root:GetPropertyChangedSignal("Visible"):Connect(unroll)
+        end)
         if not window._bollSplash then task.defer(unroll) end
 
-        -- Падение меню сохраняет прежнюю последовательность анимации, без верёвок и их физики.
         local function snap()
-            if falling then return end
+            if falling or not root.Visible or not root.Parent then return end
             falling = true
-            cancelOffsetTween()
-            if drop then
-                drop:Cancel()
-                drop = nil
-            end
-            root:SetAttribute("BollPositionTweenActive", true)
-            if home then root.Position = home end
+            local token = cancelMotion()
             local rest = root.Position
+            fallOrigin = rest
+            setMotionActive(true)
+            local distance, sign = availableDrop(rest)
+            -- Near the lower edge, use a small upward bounce instead of dropping
+            -- outside the screen. The final position is always the exact start point.
+            if distance <= 0 then
+                distance, sign = math.min(24, math.max(0,
+                    (root.AbsolutePosition.Y - gui.AbsolutePosition.Y) - 14)), -1
+            end
             task.spawn(function()
-                for _, shift in ipairs({3, -4, 5, -6, 7}) do
-                    play(0.05, Enum.EasingStyle.Sine, Enum.EasingDirection.Out,
-                        {Position = rest + UDim2.fromOffset(shift, math.abs(shift))}).Completed:Wait()
+                local shake = math.min(5, distance * 0.08)
+                if shake > 0 then
+                    if not tweenPosition(rest + UDim2.fromOffset(shake, 0), 0.07,
+                        Enum.EasingStyle.Sine, Enum.EasingDirection.Out, token) then return end
+                    if not tweenPosition(rest - UDim2.fromOffset(shake, 0), 0.09,
+                        Enum.EasingStyle.Sine, Enum.EasingDirection.Out, token) then return end
                 end
-                play(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.In,
-                    {Rotation = 8, Position = rest + UDim2.fromOffset(0, 210)}).Completed:Wait()
-                play(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out,
-                    {Rotation = 4, Position = rest + UDim2.fromOffset(0, 188)}).Completed:Wait()
-                play(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In,
-                    {Rotation = 6, Position = rest + UDim2.fromOffset(0, 210)}).Completed:Wait()
-                task.wait(0.25)
-                play(1.5, Enum.EasingStyle.Quint, Enum.EasingDirection.InOut,
-                    {Rotation = 0, Position = rest + UDim2.fromOffset(0, 210)}).Completed:Wait()
+
+                if not tweenRotation(4 * sign, 0.16, Enum.EasingStyle.Quad,
+                    Enum.EasingDirection.Out, token) then return end
+                if not tweenPosition(rest + UDim2.fromOffset(0, distance * sign),
+                    0.62, Enum.EasingStyle.Quint, Enum.EasingDirection.In, token) then return end
+                if not tweenRotation(0, 0.22, Enum.EasingStyle.Sine,
+                    Enum.EasingDirection.Out, token) then return end
+
+                task.wait(0.12)
+                if token ~= motionToken then return end
+                if not tweenPosition(rest, 1.05, Enum.EasingStyle.Quint,
+                    Enum.EasingDirection.Out, token) then return end
                 falling = false
-                root:SetAttribute("BollPositionTweenActive", false)
-                unroll(true)
+                fallOrigin = nil
+                setMotionActive(false)
             end)
         end
 
+        local scaleMotionRequest = 0
         window._onScale = function(value)
             local before = scale
             scale = value
-            if value > before and root.Visible and not falling then
+            scaleMotionRequest += 1
+            local request = scaleMotionRequest
+            if not root.Visible then return end
+            if falling then
+                -- Let the active fall finish and return to its own captured origin;
+                -- a scale change must not strand the window halfway through it.
+                if value < before then enlargeCount = 0 end
+                return
+            end
+
+            if value > before then
                 enlargeCount += 1
-                if enlargeCount == 1 then
-                    if not home then home = root.Position end
-                    moveTo(home + UDim2.fromOffset(0, 9), 0.24)
-                elseif enlargeCount == 2 then
-                    if not home then home = root.Position end
-                    moveTo(home + UDim2.fromOffset(0, 22), 0.28)
-                elseif enlargeCount >= 3 then
-                    snap()
-                end
-            elseif value < before and root.Visible and not falling and home then
-                moveTo(home, 0.24)
+                -- fitScale() schedules its viewport clamp with task.defer().
+                -- Run the decorative motion after that clamp so its origin is
+                -- the actual on-screen position, never a stale pre-scale point.
+                task.defer(function()
+                    if request ~= scaleMotionRequest or not root.Parent
+                        or not root.Visible then return end
+                    if enlargeCount >= 3 then
+                        enlargeCount = 0
+                        snap()
+                    else
+                        playSmallScaleMotion()
+                    end
+                end)
+            elseif value < before then
+                -- Shrinking must never replay the fall or restore an old position.
+                enlargeCount = 0
+                cancelMotion()
+                falling = false
+                root.Rotation = 0
+                setMotionActive(false)
             end
         end
         return window
