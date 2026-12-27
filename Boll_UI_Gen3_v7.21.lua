@@ -2,7 +2,7 @@
     Boll UI v7.21
 ]]
 
-local BOLL_BUILD = "7.21-r11"
+local BOLL_BUILD = "7.21-r12"
 local previousBollUI
 pcall(function()
     local environment = _G
@@ -3134,31 +3134,126 @@ function Section:CreateDropdown(options)
         ScrollBarThickness = 3, ScrollBarImageColor3 = self.Theme.Accent,
     }, holder)
     make("UIListLayout", {Padding = UDim.new(0, 4)}, list)
+
+    -- Аватарки игроков: включаются только командой AllowAvatars
+    local avatarsOn = false
+    local getUserId = nil
+    local knownIds = {}
+    local headAvatar = nil
+
+    local function userIdOf(item)
+        if getUserId then
+            local ok, id = pcall(getUserId, item)
+            if ok and type(id) == "number" and id > 0 then return id end
+        end
+        if typeof(item) == "Instance" then
+            return item:IsA("Player") and item.UserId or nil
+        end
+        if type(item) ~= "string" then return nil end
+        local userName = string.match(item, "@([%w_]+)") or item
+        local players = Players:GetPlayers()
+        for _, player in ipairs(players) do
+            if player.Name == userName then
+                knownIds[item] = player.UserId
+                return player.UserId
+            end
+        end
+        -- отображаемое имя берём, только если оно одно такое на сервере
+        local found, count = nil, 0
+        for _, player in ipairs(players) do
+            if player.DisplayName == item then
+                found = player.UserId
+                count = count + 1
+            end
+        end
+        if count == 1 then
+            knownIds[item] = found
+            return found
+        end
+        if count > 1 then return nil end
+        return knownIds[item]
+    end
+
+    local function avatarFor(parent, item, size, position)
+        local circle = make("Frame", {Name = "BollAvatar", BackgroundColor3 = self.Theme.Panel,
+            BorderSizePixel = 0, Position = position, Size = UDim2.fromOffset(size, size),
+            ZIndex = parent.ZIndex + 1}, parent)
+        corner(circle, math.floor(size / 2))
+        local id = userIdOf(item)
+        if id then
+            -- имя "Px": смена темы не перекрашивает саму картинку
+            local image = make("ImageLabel", {Name = "Px", BackgroundTransparency = 1,
+                Size = UDim2.fromScale(1, 1), ZIndex = circle.ZIndex + 1,
+                Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(id) .. "&w=150&h=150"}, circle)
+            corner(image, math.floor(size / 2))
+        else
+            local letter = string.match(tostring(item), "^[%z\1-\127\194-\244][\128-\191]*") or "?"
+            local mark = label(circle, letter, 12, self.Theme.Muted, Enum.Font.GothamMedium)
+            mark.Size = UDim2.fromScale(1, 1)
+            mark.TextXAlignment = Enum.TextXAlignment.Center
+            mark.ZIndex = circle.ZIndex + 1
+            mark:SetAttribute("BollSource", "-")
+        end
+        return circle, id
+    end
+
+    local function updateHead()
+        if headAvatar then
+            headAvatar:Destroy()
+            headAvatar = nil
+        end
+        local shown = avatarsOn and userIdOf(selected) ~= nil
+        head.Position = UDim2.fromOffset(shown and 42 or 0, 0)
+        head.Size = UDim2.new(1, shown and -42 or 0, 0, 36)
+        if shown then
+            headAvatar = avatarFor(holder, selected, 36, UDim2.fromOffset(0, 0))
+        end
+    end
+
     local function refresh()
         for _, child in ipairs(list:GetChildren()) do
             if child:IsA("TextButton") then child:Destroy() end
         end
         for _, item in ipairs(values) do
             local opt = button(list, tostring(item), self.Theme, 30)
+            if avatarsOn then
+                local _, id = avatarFor(opt, item, 24, UDim2.new(0, -30, 0.5, -12))
+                make("UIPadding", {PaddingLeft = UDim.new(0, 34), PaddingRight = UDim.new(0, 8)}, opt)
+                opt.TextXAlignment = Enum.TextXAlignment.Left
+                opt.TextTruncate = Enum.TextTruncate.AtEnd
+                -- ник игрока не должен переводиться вместе с интерфейсом
+                if id then opt:SetAttribute("BollSource", "-") end
+            end
             opt.Activated:Connect(function()
                 selected = item
                 open = false
                 arrow.Rotation = 0
                 tween(holder, 0.18, {Size = UDim2.new(1, 0, 0, 38)}, "Dropdown")
                 head.Text = (options.Name or "Dropdown") .. "   •   " .. tostring(selected)
+                updateHead()
                 if options.Callback then task.spawn(options.Callback, selected) end
             end)
         end
+        updateHead()
     end
     refresh()
     local api = {
         Set = function(_, v)
             selected = v
             head.Text = (options.Name or "Dropdown") .. "   •   " .. tostring(selected)
+            updateHead()
         end,
         Get = function() return selected end,
         Refresh = function(_, newValues) values = newValues or {}; refresh() end,
+        -- AllowAvatars() включает, AllowAvatars(false) выключает
+        AllowAvatars = function(self_, enabled, settings)
+            avatarsOn = enabled ~= false
+            getUserId = type(settings) == "table" and settings.GetUserId or nil
+            refresh()
+            return self_
+        end,
     }
+    if options.Avatars then api:AllowAvatars(true, {GetUserId = options.GetUserId}) end
     if options.Id then self.Library:RegisterControl(options.Id, api) end
     return api
 end
