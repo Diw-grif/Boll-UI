@@ -2,7 +2,7 @@
     Boll UI v7.21
 ]]
 
-local BOLL_BUILD = "7.21-r9"
+local BOLL_BUILD = "7.21-r10"
 local previousBollUI
 pcall(function()
     local environment = _G
@@ -187,7 +187,7 @@ local function stroke(parent, color, transparency)
     }, parent)
 end
 
-local ICONS = { bell = "0", chevron = "77490218766792", coins = "135353403732714",
+local ICONS = { lock = "0", star = "0", masks = "0", sword = "0", bell = "0", chevron = "77490218766792", coins = "135353403732714",
     gear = "139156449041287", eye = "108704045792795", robot = "121708350174969",
     terminal = "134907687201651", dashboard = "97960780264418", search = "111991130230601",
 }
@@ -238,9 +238,13 @@ local function localImage(key)
 end
 
 local ICON_WORDS = {
+    {"lock", {"premium", "vip", "премиум", "Премиум"}},
+    {"masks", {"emote", "emoji", "anim", "dance", "эмо", "Эмо", "анимац", "Анимац", "танц", "Танц"}},
+    {"star", {"bonus", "extra", "additional", "бонус", "Бонус", "дополн", "Дополн"}},
+    {"sword", {"combat", "pvp", "weapon", "damage", "бой", "Бой", "боев", "Боев", "оруж", "Оруж", "урон", "Урон"}},
     {"bell", {"notif", "уведом", "Уведом"}},
     {"search", {"search", "find", "поиск", "Поиск"}},
-    {"chevron", {"more", "extra", "advanced", "additional", "дополн", "Дополн", "ещё", "Ещё"}},
+    {"chevron", {"more", "advanced", "ещё", "Ещё"}},
     {"coins", {"credit", "feedback", "coin", "shop", "money", "donat", "отзыв", "Отзыв", "кредит", "Кредит", "монет", "Монет", "автор", "Автор", "магаз", "Магаз", "донат", "Донат"}},
     {"terminal", {"script", "command", "code", "console", "скрипт", "Скрипт", "команд", "Команд", "консол", "Консол"}},
     {"eye", {"visual", "esp", "view", "render", "graphic", "визуал", "Визуал", "график", "График"}},
@@ -259,6 +263,10 @@ local function iconForName(name)
 end
 
 local ART = {
+    lock = {gw=24, gh=24, colors={{216,170,246}, {188,124,232}, {163,88,221}, {140,70,208}, {104,50,168}, {52,30,92}}, data="10,1,4,1,1;14,1,1,1,4;8,2,2,1,1;10,2,5,1,2;15,2,1,1,4;7,3,1,1,1;8,3,3,1,2;11,3,3,1,4;14,3,1,1,2;15,3,1,1,3;16,3,1,1,5;7,4,1,1,1;8,4,2,1,2;10,4,1,1,4;14,4,1,1,4;15,4,2,1,3;17,4,1,1,5;6,5,1,1,1;7,5,2,1,2;9,5,1,1,4;15,5,1,1,1;16,5,1,1,3;17,5,1,1,5;6,6,1,1,1;7,6,1,1,2;8,6,1,1,4;15,6,1,1,2;16,6,1,1,3;17,6,1,1,5;6,7,1,1,1;7,7,1,1,2;8,7,1,1,4;15,7,1,1,2;16,7,1,1,3;17,7,1,1,5;6,8,1,1,1;7,8,1,1,2;8,8,1,1,4;15,8,1,1,2;16,8,1,1,3;17,8,1,1,5;6,9,1,1,1;7,9,1,1,2;8,9,1,1,4;15,9,1,1,2;16,9,1,1,3;17,9,1,1,5;4,10,7,1,1;11,10,8,1,2;19,10,1,1,5;3,11,1,1,1;4,11,3,1,2;7,11,11,1,3;18,11,2,1,4;20,11,1,1,5;3,12,1,1,1;4,12,1,1,2;5,12,7,1,1;12,12,7,1,2;19,12,1,1,4;20,12,1,1,5;3,13,1,1,1;4,13,1,1,2;5,13,11,1,3;16,13,4,1,4;20,13,1,1,5;3,14,1,1,1;4,14,7,1,3;11,14,2,1,6;13,14,2,1,3;15,14,5,1,4;20,14,1,1,5;3,15,1,1,1;4,15,6,1,3;10,15,4,1,6;14,15,6,1,4;20,15,1,1,5;3,16,1,1,1;4,16,6,1,3;10,16,4,1,6;14,16,6,1,4;20,16,1,1,5;3,17,1,1,1;4,17,7,1,3;11,17,2,1,6;13,17,7,1,4;20,17,1,1,5;3,18,1,1,2;4,18,7,1,3;11,18,2,1,6;13,18,7,1,4;20,18,1,1,5;3,19,1,1,2;4,19,6,1,3;10,19,1,1,4;11,19,2,1,6;13,19,7,1,4;20,19,1,1,5;3,20,1,1,2;4,20,5,1,3;9,20,11,1,4;20,20,1,1,5;3,21,1,1,5;4,21,4,1,3;8,21,12,1,4;20,21,1,1,5;4,22,16,1,5"},
+    star = {gw=24, gh=24, colors={{216,170,246}, {188,124,232}, {163,88,221}, {140,70,208}, {104,50,168}, {52,30,92}}, data="12,1,1,1,4;11,2,1,1,1;12,2,1,1,4;11,3,1,1,1;12,3,1,1,4;10,4,1,1,1;11,4,2,1,2;13,4,1,1,4;10,5,2,1,1;12,5,1,1,2;13,5,1,1,4;9,6,1,1,1;10,6,1,1,2;11,6,1,1,1;12,6,2,1,3;14,6,1,1,5;9,7,3,1,1;12,7,2,1,3;14,7,1,1,5;4,8,5,1,1;9,8,1,1,2;10,8,1,1,1;11,8,4,1,3;15,8,5,1,2;20,8,1,1,5;1,9,1,1,4;2,9,2,1,1;4,9,5,1,2;9,9,11,1,3;20,9,1,1,4;21,9,1,1,2;22,9,1,1,5;2,10,1,1,4;3,10,3,1,2;6,10,3,1,1;9,10,10,1,3;19,10,2,1,4;21,10,1,1,5;3,11,1,1,4;4,11,3,1,2;7,11,11,1,3;18,11,2,1,4;20,11,1,1,5;4,12,1,1,4;5,12,1,1,2;6,12,11,1,3;17,12,2,1,4;19,12,1,1,5;5,13,1,1,4;6,13,10,1,3;16,13,2,1,4;18,13,1,1,5;6,14,1,1,1;7,14,8,1,3;15,14,2,1,4;17,14,1,1,5;6,15,1,1,2;7,15,7,1,3;14,15,3,1,4;17,15,1,1,5;6,16,1,1,2;7,16,6,1,3;13,16,4,1,4;17,16,1,1,5;6,17,1,1,2;7,17,5,1,3;12,17,5,1,4;17,17,1,1,5;6,18,1,1,2;7,18,4,1,3;11,18,2,1,5;13,18,4,1,4;17,18,1,1,5;5,19,1,1,2;6,19,3,1,3;9,19,2,1,5;13,19,2,1,5;15,19,3,1,4;18,19,1,1,5;5,20,1,1,2;6,20,1,1,3;7,20,2,1,5;15,20,2,1,5;17,20,1,1,4;18,20,1,1,5;5,21,1,1,2;6,21,1,1,5;17,21,2,1,5;5,22,1,1,5;18,22,1,1,5"},
+    masks = {gw=24, gh=24, colors={{216,170,246}, {188,124,232}, {163,88,221}, {140,70,208}, {104,50,168}, {52,30,92}}, data="10,1,10,1,2;20,1,2,1,3;22,1,1,1,5;10,2,1,1,2;11,2,5,1,3;16,2,6,1,4;22,2,1,1,5;10,3,1,1,2;11,3,4,1,3;15,3,7,1,4;22,3,1,1,5;10,4,1,1,2;11,4,3,1,3;14,4,8,1,4;22,4,1,1,5;10,5,1,1,2;11,5,2,1,3;13,5,4,1,4;17,5,3,1,6;20,5,2,1,4;22,5,1,1,5;10,6,1,1,2;11,6,1,1,3;12,6,8,1,4;20,6,1,1,6;21,6,1,1,4;22,6,1,1,5;15,7,7,1,4;22,7,1,1,5;1,8,12,1,1;13,8,1,1,5;15,8,6,1,4;21,8,2,1,5;1,9,1,1,1;2,9,7,1,2;9,9,4,1,3;13,9,1,1,5;15,9,5,1,4;20,9,2,1,5;1,10,1,1,1;2,10,6,1,2;8,10,5,1,3;13,10,1,1,5;15,10,4,1,4;19,10,3,1,5;1,11,1,1,1;2,11,2,1,2;4,11,1,1,6;5,11,2,1,2;7,11,3,1,3;10,11,1,1,6;11,11,2,1,3;13,11,1,1,5;15,11,3,1,4;18,11,2,1,6;20,11,1,1,5;1,12,1,1,1;2,12,1,1,2;3,12,1,1,6;4,12,1,1,2;5,12,1,1,6;6,12,3,1,3;9,12,1,1,6;10,12,1,1,3;11,12,1,1,6;12,12,1,1,3;13,12,1,1,5;15,12,2,1,4;17,12,1,1,6;18,12,2,1,5;20,12,1,1,6;1,13,1,1,1;2,13,3,1,2;5,13,8,1,3;13,13,1,1,5;15,13,4,1,5;1,14,1,1,1;2,14,2,1,2;4,14,9,1,3;13,14,1,1,5;16,14,1,1,5;1,15,1,1,4;2,15,1,1,2;3,15,10,1,3;13,15,1,1,5;2,16,1,1,1;3,16,1,1,3;4,16,1,1,6;5,16,5,1,3;10,16,1,1,6;11,16,1,1,3;12,16,1,1,5;2,17,1,1,5;3,17,2,1,3;5,17,5,1,6;10,17,2,1,3;12,17,1,1,5;3,18,1,1,5;4,18,2,1,3;6,18,3,1,6;9,18,2,1,3;11,18,1,1,5;4,19,1,1,5;5,19,5,1,3;10,19,1,1,5;5,20,2,1,5;7,20,1,1,3;8,20,2,1,5;7,21,1,1,5"},
+    sword = {gw=24, gh=24, colors={{216,170,246}, {188,124,232}, {163,88,221}, {140,70,208}, {104,50,168}, {52,30,92}}, data="20,1,2,1,1;22,1,1,1,2;19,2,1,1,2;21,2,1,1,2;22,2,1,1,4;18,3,1,1,2;19,3,1,1,1;20,3,1,1,2;21,3,1,1,4;17,4,2,1,1;19,4,1,1,2;20,4,1,1,4;21,4,1,1,5;16,5,2,1,1;18,5,1,1,2;19,5,1,1,4;20,5,1,1,5;15,6,2,1,1;17,6,1,1,2;18,6,1,1,4;19,6,1,1,5;14,7,2,1,1;16,7,1,1,2;17,7,1,1,4;18,7,1,1,5;13,8,2,1,1;15,8,1,1,2;16,8,1,1,4;17,8,1,1,5;12,9,2,1,1;14,9,1,1,3;15,9,1,1,4;16,9,1,1,5;11,10,2,1,1;13,10,1,1,3;14,10,1,1,4;15,10,1,1,5;4,11,1,1,2;5,11,1,1,3;10,11,2,1,1;12,11,1,1,3;13,11,1,1,4;14,11,1,1,5;4,12,1,1,5;5,12,1,1,2;6,12,1,1,3;9,12,2,1,1;11,12,1,1,3;12,12,1,1,4;13,12,1,1,5;5,13,1,1,5;6,13,1,1,2;7,13,1,1,3;8,13,2,1,1;10,13,1,1,3;11,13,1,1,4;12,13,1,1,5;6,14,1,1,5;7,14,1,1,2;8,14,2,1,3;10,14,1,1,4;11,14,1,1,5;7,15,1,1,5;8,15,1,1,2;9,15,1,1,3;10,15,1,1,5;6,16,1,1,3;8,16,1,1,5;9,16,1,1,2;10,16,1,1,3;5,17,1,1,3;6,17,1,1,4;7,17,1,1,5;9,17,1,1,5;10,17,1,1,2;11,17,1,1,3;4,18,1,1,3;5,18,1,1,4;6,18,1,1,5;10,18,1,1,5;11,18,1,1,2;12,18,1,1,3;2,19,2,1,2;4,19,1,1,4;5,19,1,1,5;11,19,1,1,5;1,20,2,1,2;3,20,2,1,4;1,21,1,1,2;2,21,3,1,4;2,22,2,1,4"},
     bell = {gw=16, gh=16, colors={{72,32,140},{146,82,226},{205,150,255}}, data="7,1,2,1,1;6,2,1,1,1;7,2,1,1,3;8,2,1,1,2;9,2,1,1,1;7,3,2,1,1;5,4,6,1,1;4,5,1,1,1;5,5,3,1,3;8,5,3,1,2;11,5,1,1,1;3,6,1,1,1;4,6,2,1,3;6,6,6,1,2;12,6,1,1,1;3,7,1,1,1;4,7,1,1,3;5,7,7,1,2;12,7,1,1,1;3,8,1,1,1;4,8,1,1,3;5,8,7,1,2;12,8,1,1,1;3,9,1,1,1;4,9,1,1,3;5,9,7,1,2;12,9,1,1,1;2,10,1,1,1;3,10,1,1,3;4,10,9,1,2;13,10,1,1,1;1,11,1,1,1;2,11,9,1,3;11,11,3,1,2;14,11,1,1,1;1,12,14,1,1;6,13,1,1,1;7,13,2,1,2;9,13,1,1,1;7,14,2,1,1"},
     potato = {gw=32, gh=32, colors={{15,19,41},{218,177,244},{132,66,196},{242,229,254},{179,112,225},{76,40,140},{255,255,255},{160,146,188}}, data="15,3,2,1,1;14,4,1,1,1;15,4,1,3,2;16,4,1,4,3;17,4,1,1,1;13,5,1,1,1;14,5,1,3,2;17,5,1,4,3;18,5,1,1,1;12,6,1,1,1;13,6,1,3,2;18,6,1,3,3;19,6,1,1,1;11,7,1,1,1;12,7,1,3,2;15,7,1,1,4;19,7,1,1,3;20,7,1,5,1;10,8,1,5,1;11,8,1,1,2;14,8,1,1,4;15,8,2,3,5;19,8,1,2,6;11,9,1,4,5;13,9,1,1,4;14,9,1,2,5;17,9,1,2,5;18,9,1,4,6;22,9,3,1,1;6,10,3,1,1;12,10,1,2,5;13,10,1,1,2;19,10,1,2,3;21,10,1,1,1;22,10,2,2,2;24,10,1,4,3;25,10,1,4,1;6,11,1,5,1;7,11,2,1,2;9,11,1,1,1;13,11,5,1,6;21,11,1,2,2;7,12,1,1,4;8,12,2,1,2;12,12,1,9,6;13,12,5,2,7;19,12,1,4,6;20,12,1,6,5;22,12,1,2,2;23,12,1,2,3;7,13,1,2,2;8,13,1,2,4;9,13,1,1,2;10,13,1,1,6;11,13,1,1,3;18,13,1,3,7;21,13,1,3,5;9,14,2,2,3;11,14,1,1,6;13,14,2,7,7;15,14,2,1,6;17,14,1,7,7;22,14,2,1,6;24,14,1,2,1;7,15,2,1,5;11,15,1,4,3;15,15,2,2,7;22,15,1,1,6;23,15,1,1,3;7,16,1,2,1;8,16,1,2,5;9,16,1,1,2;10,16,1,2,3;18,16,1,1,6;19,16,1,1,5;21,16,1,2,6;22,16,1,2,3;23,16,1,3,1;9,17,1,1,5;15,17,2,2,6;18,17,1,3,7;19,17,1,3,6;8,18,1,3,1;9,18,1,2,3;10,18,1,1,5;20,18,1,1,6;21,18,1,1,3;22,18,1,1,1;24,18,2,1,1;10,19,1,2,3;11,19,1,1,5;15,19,2,2,7;20,19,1,1,3;21,19,1,1,6;22,19,3,1,2;25,19,1,3,1;9,20,1,1,1;11,20,1,2,3;18,20,1,1,6;19,20,1,1,3;20,20,1,1,6;21,20,1,2,5;22,20,2,1,2;24,20,1,2,3;7,21,1,2,1;8,21,1,1,2;9,21,1,1,5;10,21,1,1,6;12,21,1,2,3;13,21,5,1,6;18,21,1,1,3;19,21,1,4,6;20,21,1,2,5;22,21,2,1,6;8,22,1,1,3;9,22,1,1,2;10,22,1,1,5;11,22,1,1,6;13,22,1,1,6;14,22,3,1,5;17,22,1,2,3;18,22,1,2,6;21,22,2,1,6;23,22,1,1,3;24,22,1,1,1;8,23,1,1,1;9,23,1,1,3;10,23,1,1,6;11,23,1,1,3;12,23,1,2,6;13,23,1,3,3;14,23,1,1,2;15,23,2,1,5;20,23,2,1,6;22,23,1,1,3;23,23,1,1,1;9,24,1,1,1;10,24,1,1,3;11,24,1,1,6;14,24,1,3,3;15,24,1,1,2;16,24,1,1,5;17,24,1,2,6;18,24,1,2,3;20,24,1,1,6;21,24,1,1,3;22,24,1,1,1;10,25,3,1,1;15,25,1,3,3;16,25,1,3,6;19,25,3,1,1;13,26,1,1,1;17,26,1,1,3;18,26,1,1,1;14,27,1,1,1;17,27,1,1,1;15,28,2,1,1"},
     search = {gw=24, gh=24, colors={{210,175,242},{165,123,220},{177,93,226},{158,94,218},{146,71,207}}, data="7,1,6,1,5;5,2,1,1,5;6,2,1,1,4;7,2,5,1,1;12,2,1,1,2;13,2,1,1,4;14,2,1,1,5;4,3,1,1,5;5,3,3,1,1;8,3,2,1,2;10,3,1,1,4;11,3,1,1,2;12,3,2,1,1;14,3,1,1,2;15,3,1,1,5;3,4,1,1,5;4,4,2,1,1;6,4,1,1,2;7,4,1,1,5;8,4,1,1,4;9,4,2,1,2;11,4,2,1,5;13,4,1,1,4;14,4,2,1,1;16,4,1,1,5;2,5,1,1,5;3,5,2,1,1;5,5,1,1,4;6,5,1,1,5;7,5,3,1,1;13,5,2,1,5;15,5,1,1,1;16,5,1,1,2;17,5,1,2,5;2,6,1,1,4;4,6,1,1,2;5,6,1,1,5;6,6,3,1,1;14,6,1,1,5;15,6,2,1,2;3,6,1,2,1;2,7,1,1,2;16,7,1,1,2;17,7,1,1,4;5,7,2,2,1;2,8,2,1,2;16,8,2,1,2;2,9,1,1,1;3,9,1,2,3;16,9,1,2,4;17,9,1,2,2;2,10,1,1,2;1,7,1,5,5;18,8,1,4,5;2,11,2,1,2;16,11,1,1,2;17,11,1,1,4;4,7,1,6,5;15,7,1,6,5;2,12,1,1,4;3,12,1,1,3;16,12,1,1,3;17,12,1,2,5;2,13,1,1,5;3,13,2,1,3;5,13,1,1,5;14,13,1,1,5;15,13,2,1,4;4,14,1,1,3;5,14,1,1,4;6,14,1,1,5;12,14,1,1,4;13,14,1,1,5;14,14,2,1,4;16,14,2,1,5;3,14,1,2,5;4,15,1,1,4;5,15,1,1,3;6,15,1,1,4;7,15,6,1,5;13,15,1,1,4;14,15,1,1,5;15,15,1,1,4;16,15,1,1,2;17,15,2,1,5;4,16,2,1,5;6,16,8,1,4;14,16,2,1,5;16,16,1,1,4;17,16,1,1,2;18,16,1,1,3;19,16,1,1,5;6,17,8,1,5;15,17,3,1,5;18,17,2,1,3;20,17,1,1,5;8,18,4,1,5;15,18,4,1,5;19,18,1,1,3;20,18,1,1,2;21,18,1,1,5;16,19,4,1,5;20,19,2,1,3;22,19,1,2,5;17,20,4,1,5;21,20,1,1,3;18,21,5,1,5;19,22,3,1,5"},
@@ -2850,7 +2858,7 @@ function Tab:CreateSection(sectionName, side)
             pending = false
             local score, best, top = {}, nil, 0
             for _, item in ipairs(self.Page:GetDescendants()) do
-                if item:IsA("TextLabel") or item:IsA("TextButton") then
+                if (item:IsA("TextLabel") or item:IsA("TextButton")) and not item:FindFirstAncestor("BollSubTabs") then
                     local key = iconForName(item.Text)
                     if key then
                         score[key] = (score[key] or 0) + (item.Name == "Heading" and 3 or 1)
@@ -3017,24 +3025,39 @@ function Section:CreateSlider(options)
     }, row)
     local rail = make("TextButton", {
         AutoButtonColor = false, Text = "", BackgroundColor3 = self.Theme.Panel2,
-        BorderSizePixel = 0, Position = UDim2.fromOffset(0, 32),
-        Size = UDim2.new(1, 0, 0, 7),
+        BorderSizePixel = 0, Position = UDim2.fromOffset(2, 31),
+        Size = UDim2.new(1, -4, 0, 14),
     }, row)
-    corner(rail, 5)
+    stroke(rail, self.Theme.Stroke, 0).ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    local function shade(parent, color, alpha, y, height, z)
+        return make("Frame", {Name = "Px", BorderSizePixel = 0, BackgroundColor3 = color,
+            BackgroundTransparency = alpha, Position = y, Size = height, ZIndex = z}, parent)
+    end
+    local white, black = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
     local fill = make("Frame", {
-        BackgroundColor3 = self.Theme.Accent, BorderSizePixel = 0,
+        BackgroundColor3 = self.Theme.Accent, BorderSizePixel = 0, ZIndex = 2,
         Size = UDim2.new((value - min) / (max - min), 0, 1, 0),
     }, rail)
-    corner(fill, 5)
-    local knob = make("Frame", {BackgroundColor3 = self.Theme.Accent2, BorderSizePixel = 0,
-        AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(1, 0.5),
-        Size = UDim2.fromOffset(15, 15)}, fill)
-    corner(knob, 8)
+    shade(fill, white, 0.65, UDim2.new(), UDim2.new(1, 0, 0, 3), 1)
+    shade(fill, black, 0.7, UDim2.new(0, 0, 1, -3), UDim2.new(1, 0, 0, 3), 1)
+    shade(rail, black, 0.75, UDim2.new(), UDim2.new(1, 0, 0, 2), 3)
+    for i = 1, 9 do
+        shade(rail, black, 0.6, UDim2.new(i / 10, -1, 0, 0), UDim2.new(0, 2, 1, 0), 3)
+    end
+    local knob = make("Frame", {Name = "Px", BackgroundColor3 = self.Theme.Stroke, BorderSizePixel = 0,
+        AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale((value - min) / (max - min), 0.5),
+        Size = UDim2.fromOffset(12, 24), ZIndex = 4}, rail)
+    local face = shade(knob, self.Theme.Accent2, 0, UDim2.fromOffset(2, 2), UDim2.new(1, -4, 1, -4), 1)
+    shade(face, white, 0.45, UDim2.new(), UDim2.new(1, 0, 0, 3), 1)
+    shade(face, white, 0.6, UDim2.new(), UDim2.new(0, 2, 1, 0), 1)
+    shade(face, black, 0.65, UDim2.new(0, 0, 1, -4), UDim2.new(1, 0, 0, 4), 1)
+    shade(face, black, 0.55, UDim2.new(0, 2, 0.5, -1), UDim2.new(1, -4, 0, 2), 2)
     local dragging = false
     local function set(v, fire)
         value = math.clamp(tonumber(v) or min, min, max)
         local alpha = (value - min) / (max - min)
         tween(fill, 0.08, {Size = UDim2.new(alpha, 0, 1, 0)}, "SliderDrag")
+        tween(knob, 0.08, {Position = UDim2.fromScale(alpha, 0.5)}, "SliderDrag")
         valueText.Text = tostring(math.floor(value * 100 + 0.5) / 100)
         if fire and options.Callback then task.spawn(options.Callback, value) end
     end
@@ -7063,6 +7086,283 @@ do
             end)
         end
 
+        return window
+    end
+end
+
+-- 7.21: премиум-замочек и объединение вкладок с одинаковой иконкой
+do
+    local SKIP = {Main = true, Mine = true, Search = true, Settings = true, Notifications = true, Credits = true, Key = true}
+    local TITLES = {
+        masks = {"Emotes", "Эмоции"}, star = {"Bonus", "Бонусы"}, sword = {"Combat", "Бой"},
+        lock = {"Premium", "Премиум"}, eye = {"Visuals", "Визуал"}, robot = {"Auto", "Авто"},
+        terminal = {"Scripts", "Скрипты"}, coins = {"Shop", "Магазин"}, gear = {"Config", "Конфиг"},
+        search = {"Search", "Поиск"}, dashboard = {"Menu", "Меню"}, chevron = {"More", "Ещё"},
+        bell = {"Alerts", "Оповещения"},
+    }
+
+    local function setupPremium(window)
+        local locks = {}
+        window.PremiumUnlocked = false
+        local link
+
+        local function unlock()
+            window.PremiumUnlocked = true
+            for _, restore in ipairs(locks) do pcall(restore) end
+            table.clear(locks)
+        end
+
+        -- Link: где купить. Unlocked = true ставится только в скрипте для купивших.
+        function window:SetPremium(settings)
+            settings = type(settings) == "table" and settings or {}
+            link = settings.Link or link
+            if settings.Unlocked == true then unlock() end
+        end
+
+        function window:_addPremiumLock(restore)
+            table.insert(locks, restore)
+        end
+
+        function window:_premiumClicked()
+            local text = self._russian and "Это премиум-функция." or "This is a premium feature."
+            if link then
+                if type(setclipboard) == "function" then
+                    pcall(setclipboard, link)
+                    text = text .. (self._russian and " Ссылка скопирована: " or " Link copied: ") .. link
+                else
+                    text = text .. " " .. link
+                end
+            end
+            self.Library:Notify("Premium", text, 6)
+        end
+    end
+
+    local function lockRow(window, row)
+        local wrap = make("Frame", {Name = "PremiumRow", BackgroundTransparency = 1, Size = row.Size,
+            AutomaticSize = row.AutomaticSize, LayoutOrder = row.LayoutOrder}, row.Parent)
+        row.Parent = wrap
+        local sizeWatch = row:GetPropertyChangedSignal("Size"):Connect(function() wrap.Size = row.Size end)
+        local cover = make("TextButton", {Name = "BollLock", Text = "", AutoButtonColor = false,
+            BackgroundColor3 = window.Library.Theme.Background, BackgroundTransparency = 0.3,
+            BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ZIndex = 60}, wrap)
+        local size = math.clamp(row.Size.Y.Offset - 6, 18, 30)
+        pngIcon(cover, "lock", UDim2.new(0.5, -size / 2, 0.5, -size / 2), size)
+        cover.Activated:Connect(function() window:_premiumClicked() end)
+        window:_addPremiumLock(function()
+            cover:Destroy()
+            sizeWatch:Disconnect()
+        end)
+    end
+
+    local depth = 0
+    local methods = {}
+    for name, method in pairs(Section) do
+        if type(method) == "function" and string.sub(name, 1, 6) == "Create" then methods[name] = method end
+    end
+    for name, method in pairs(methods) do
+        Section[name] = function(self, options, ...)
+            local tab = self.Tab
+            local window = tab and tab.Window
+            local premium = window and depth == 0 and not window.PremiumUnlocked and window._addPremiumLock
+                and (tab.Premium or (type(options) == "table" and options.Premium == true))
+            if not premium then return method(self, options, ...) end
+
+            if type(options) == "table" then
+                options = table.clone(options)
+                for _, key in ipairs({"Callback", "OnConfirm", "OnSelect", "OnChanged"}) do
+                    local callback = options[key]
+                    if type(callback) == "function" then
+                        -- конфиг и горячие клавиши тоже не должны запускать закрытую функцию
+                        options[key] = function(...)
+                            if window.PremiumUnlocked then return callback(...) end
+                        end
+                    end
+                end
+            end
+            local before = {}
+            for _, child in ipairs(self.Frame:GetChildren()) do before[child] = true end
+            depth += 1
+            local packed = table.pack(pcall(method, self, options, ...))
+            depth -= 1
+            if not packed[1] then error(packed[2], 2) end
+            for _, child in ipairs(self.Frame:GetChildren()) do
+                if not before[child] and child:IsA("GuiObject") then lockRow(window, child) end
+            end
+            return table.unpack(packed, 2, packed.n)
+        end
+    end
+
+    local createSection = Tab.CreateSection
+    function Tab:CreateSection(name, side)
+        local section = createSection(self, name, side)
+        section.Tab = self
+        return section
+    end
+
+    local function divider(bar, theme)
+        local line = make("Frame", {Name = "Px", BorderSizePixel = 0, BackgroundColor3 = theme.Stroke,
+            Position = UDim2.new(0, 4, 1, -9), Size = UDim2.new(1, -8, 0, 6)}, bar)
+        make("Frame", {Name = "Px", BorderSizePixel = 0, BackgroundColor3 = Color3.fromRGB(165, 76, 235),
+            Position = UDim2.fromOffset(0, 2), Size = UDim2.new(1, 0, 0, 2)}, line)
+        for _, right in ipairs({false, true}) do
+            local holder = make("Frame", {Name = "Px", BackgroundTransparency = 1, ZIndex = 2,
+                Position = UDim2.new(right and 1 or 0, right and -25 or 0, 1, -22),
+                Size = UDim2.fromOffset(25, 21)}, bar)
+            drawArt(holder, "corner")
+            for _, cell in ipairs(holder:GetChildren()) do
+                local p, z = cell.Position, cell.Size
+                cell.Position = UDim2.fromScale(right and 1 - p.X.Scale - z.X.Scale or p.X.Scale,
+                    1 - p.Y.Scale - z.Y.Scale)
+            end
+        end
+    end
+
+    local function setupGroups(window)
+        local order, groups, pending = {}, {}, false
+
+        local function paint()
+            local theme = window.Library.Theme
+            for _, members in pairs(groups) do
+                if table.find(members, window.ActiveTab) then
+                    local button = members[1].Button
+                    tween(button, 0.18, {BackgroundColor3 = theme.Accent:Lerp(theme.Panel, 0.72)}, "TabButton")
+                    local bar = button:FindFirstChild("ActiveBar")
+                    if bar then bar.Visible = true end
+                    local outline = button:FindFirstChildOfClass("UIStroke")
+                    if outline then tween(outline, 0.18, {Color = theme.Accent}, "TabButton") end
+                end
+            end
+        end
+
+        local function setTitle(tab, text)
+            local title = tab.Button:FindFirstChild("Title")
+            if title then
+                title:SetAttribute("BollSource", nil)
+                title.Text = text
+            end
+        end
+
+        local function rebuild()
+            pending = false
+            if not (window.Gui and window.Gui.Parent) then return end
+            local theme = window.Library.Theme
+            local found = {}
+            groups = {}
+            for _, tab in ipairs(order) do
+                if window.Tabs[tab.Name] == tab then
+                    if tab._subBar then tab._subBar:Destroy() tab._subBar = nil end
+                    tab.Button.Visible = true
+                    if tab._grouped then setTitle(tab, tab.Name) tab._grouped = false end
+                    if tab._groupKey then
+                        found[tab._groupKey] = found[tab._groupKey] or {}
+                        table.insert(found[tab._groupKey], tab)
+                    end
+                end
+            end
+            for key, members in pairs(found) do
+                if #members > 1 then
+                    -- бесплатные вперёд, чтобы замок не закрывал всю группу
+                    local sorted = {}
+                    for _, locked in ipairs({false, true}) do
+                        for _, member in ipairs(members) do
+                            if (member.Premium == true) == locked then table.insert(sorted, member) end
+                        end
+                    end
+                    members = sorted
+                    groups[key] = members
+                    local leader = members[1]
+                    local russian = window._russian or string.find(leader.Name, "[\208\209]") ~= nil
+                    setTitle(leader, TITLES[key] and TITLES[key][russian and 2 or 1] or leader.Name)
+                    leader._grouped = true
+                    for index, member in ipairs(members) do
+                        member.Button.Visible = index == 1
+                        local bar = make("Frame", {Name = "BollSubTabs", BackgroundTransparency = 1,
+                            Size = UDim2.new(1, 0, 0, 46), LayoutOrder = -1}, member.Page)
+                        member._subBar = bar
+                        local strip = make("ScrollingFrame", {Name = "Strip", BackgroundTransparency = 1,
+                            BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 30), CanvasSize = UDim2.new(),
+                            AutomaticCanvasSize = Enum.AutomaticSize.X, ScrollBarThickness = 2,
+                            ScrollingDirection = Enum.ScrollingDirection.X}, bar)
+                        make("UIListLayout", {FillDirection = Enum.FillDirection.Horizontal,
+                            Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, strip)
+                        for i, other in ipairs(members) do
+                            local active = other == member
+                            local item = make("TextButton", {Text = other.Name, AutoButtonColor = false,
+                                BackgroundTransparency = 1, BorderSizePixel = 0, LayoutOrder = i,
+                                Size = UDim2.fromOffset(0, 26), AutomaticSize = Enum.AutomaticSize.X,
+                                Font = Enum.Font.GothamMedium, TextSize = 14,
+                                TextColor3 = active and theme.Accent2 or theme.Muted}, strip)
+                            make("UIPadding", {PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10)}, item)
+                            item.Activated:Connect(function() window:SelectTab(other.Name) end)
+                        end
+                        divider(bar, theme)
+                    end
+                end
+            end
+            paint()
+        end
+
+        local function later()
+            if not pending then
+                pending = true
+                task.defer(rebuild)
+            end
+        end
+
+        local createTab, removeTab, selectTab = window.CreateTab, window.RemoveTab, window.SelectTab
+        function window:CreateTab(name, icon, settings)
+            local existing = self.Tabs[name]
+            local tab = createTab(self, name, icon)
+            if not tab or existing or SKIP[tab.Name] or SKIP[name] then return tab end
+
+            local key = (ICONS[icon] and icon) or iconForName(name)
+            tab.Premium = type(settings) == "table" and settings.Premium == true and not self.PremiumUnlocked
+
+            local setIcon = tab.SetIcon
+            local shown = key or "terminal"
+            if tab.Premium and key == "lock" then key, shown = nil, "star" end
+            tab._groupKey = key
+            tab.SetIcon = function(new)
+                shown = new
+                if not tab.Premium then setIcon(new) end
+                if tab._groupKey ~= new then
+                    tab._groupKey = new
+                    later()
+                end
+            end
+            if tab.Premium then
+                setIcon("lock")
+                self:_addPremiumLock(function()
+                    tab.Premium = false
+                    setIcon(shown)
+                    later()
+                end)
+            end
+            table.insert(order, tab)
+            later()
+            return tab
+        end
+
+        function window:RemoveTab(name)
+            local removed = removeTab(self, name)
+            if removed then later() end
+            return removed
+        end
+
+        function window:SelectTab(name, ...)
+            local result = selectTab(self, name, ...)
+            paint()
+            return result
+        end
+    end
+
+    local createWindow = exportedBollUI.CreateWindow
+    function exportedBollUI:CreateWindow(options)
+        local window = createWindow(self, options)
+        if not window then return window end
+        setupPremium(window)
+        setupGroups(window)
+        if options and options.Premium then window:SetPremium(options.Premium) end
         return window
     end
 end
