@@ -2126,29 +2126,93 @@ function BollUI:CreateWindow(options)
     end)
     self.ToggleButton = toggle
 
+    -- Dragging uses the same root.Position channel as the window animations.
+    -- Animation-owned motion temporarily locks dragging; inertia is cancelled on every new press.
     local dragging, dragInput, dragTouch, dragStart, startPos
-    top.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-            dragging = true
-            dragTouch = input
-            dragStart = input.Position
-            startPos = root.Position
-            input.Changed:Connect(function()
-                if input.UserInputState == Enum.UserInputState.End then dragging = false end
-            end)
+    local lastDragPosition, lastDragClock, dragVelocity
+    local inertiaConnection
+    local function stopInertia()
+        if inertiaConnection then
+            inertiaConnection:Disconnect()
+            inertiaConnection = nil
         end
+        dragVelocity = Vector2.zero
+    end
+    local function finishDrag()
+        if not dragging then return end
+        dragging = false
+        dragTouch = nil
+        if not dragVelocity or dragVelocity.Magnitude < 35 then
+            stopInertia()
+            return
+        end
+        local velocity = Vector2.new(
+            math.clamp(dragVelocity.X, -1500, 1500),
+            math.clamp(dragVelocity.Y, -1500, 1500)
+        )
+        local RunService = game:GetService("RunService")
+        inertiaConnection = RunService.Heartbeat:Connect(function(dt)
+            if not root.Parent or not root.Visible or dt <= 0 then
+                stopInertia()
+                return
+            end
+            if root:GetAttribute("BollPositionTweenActive") then
+                stopInertia()
+                return
+            end
+            local decay = math.exp(-7.5 * math.min(dt, 0.1))
+            velocity *= decay
+            if velocity.Magnitude < 22 then
+                stopInertia()
+                return
+            end
+            local position = root.Position
+            root.Position = UDim2.new(position.X.Scale, position.X.Offset + velocity.X * dt,
+                position.Y.Scale, position.Y.Offset + velocity.Y * dt)
+            clampRootToViewport(lastViewport)
+        end)
+    end
+
+    top.InputBegan:Connect(function(input)
+        if input.UserInputType ~= Enum.UserInputType.MouseButton1
+            and input.UserInputType ~= Enum.UserInputType.Touch then return end
+        if root:GetAttribute("BollPositionTweenActive") then return end
+        stopInertia()
+        dragging = true
+        dragTouch = input
+        dragStart = input.Position
+        startPos = root.Position
+        lastDragPosition = input.Position
+        lastDragClock = os.clock()
+        dragVelocity = Vector2.zero
     end)
     top.InputChanged:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+        if input.UserInputType == Enum.UserInputType.MouseMovement
+            or input.UserInputType == Enum.UserInputType.Touch then
             dragInput = input
         end
     end)
     trackConnection(self, UserInputService.InputChanged:Connect(function(input)
-        if dragging and (input == dragTouch or (input == dragInput and input.UserInputType == Enum.UserInputType.MouseMovement)) then
+        if not dragging or root:GetAttribute("BollPositionTweenActive") then return end
+        local isTouchMove = dragTouch and dragTouch.UserInputType == Enum.UserInputType.Touch
+            and input == dragTouch
+        local isMouseMove = dragTouch and dragTouch.UserInputType == Enum.UserInputType.MouseButton1
+            and input.UserInputType == Enum.UserInputType.MouseMovement
+        if isTouchMove or isMouseMove then
             local delta = input.Position - dragStart
             root.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X,
                 startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+            local now = os.clock()
+            local elapsed = math.max(1 / 240, now - (lastDragClock or now))
+            local instantaneous = (input.Position - (lastDragPosition or input.Position)) / elapsed
+            dragVelocity = (dragVelocity or Vector2.zero):Lerp(instantaneous, 0.42)
+            lastDragPosition, lastDragClock = input.Position, now
             clampRootToViewport(lastViewport)
+        end
+    end))
+    trackConnection(self, UserInputService.InputEnded:Connect(function(input)
+        if dragging and dragTouch and input.UserInputType == dragTouch.UserInputType then
+            finishDrag()
         end
     end))
 
@@ -6469,253 +6533,80 @@ do
         end
 
         local root, gui = window.Root, window.Gui
-        local scale, falling, straining, home, drop = 1, false, false, nil, nil
-        local enlargeCount, hasBrokenRopes, retractStarted = 0, false, false
-        -- Верёвки: пиксельные звенья как в Террарии + простая физика (метод Верле)
-        local ropes = {}
-        local LINK = 10                        -- длина одного звена в пикселях
-        local GRAVITY = Vector2.new(0, 1500)
-        local OUTLINE = Color3.fromRGB(43, 27, 18)
-        local BODY_COLOR = Color3.fromRGB(151, 107, 66)
-        local LIGHT = Color3.fromRGB(196, 154, 100)
-        local SHADE = Color3.fromRGB(108, 73, 45)
-
-        local function part(parent, color, w, h)
-            return make("Frame", {Name = "Px", BorderSizePixel = 0, BackgroundColor3 = color,
-                Size = UDim2.fromOffset(w, h)}, parent)
-        end
-
-        -- Одно звено: тёмный контур и две скрученные пряди
-        local function makeLink()
-            local link = part(gui, OUTLINE, 10, LINK)
-            link.AnchorPoint, link.ZIndex = Vector2.new(0.5, 0.5), 6
-            local function pixel(color, x, y, w, h)
-                local p = part(link, color, w, 0)
-                p.ZIndex = 6
-                p.Position = UDim2.new(0, x, y, 0)
-                p.Size = UDim2.new(0, w, h, 0)
-            end
-            pixel(BODY_COLOR, 2, 0, 6, 1)
-            pixel(LIGHT, 2, 0.1, 2, 0.3)
-            pixel(LIGHT, 4, 0.4, 2, 0.3)
-            pixel(SHADE, 6, 0.7, 2, 0.3)
-            pixel(SHADE, 2, 0.7, 2, 0.2)
-            return link
-        end
-
-        local function node(p)
-            return {p = p, old = p}
-        end
-
-        for index, share in ipairs({0.04, 0.96}) do
-            local bolt = part(gui, Color3.fromRGB(168, 176, 196), 16, 16)
-            bolt.AnchorPoint, bolt.ZIndex = Vector2.new(0.5, 0.5), 7
-            make("UICorner", {Name = "Px", CornerRadius = UDim.new(1, 0)}, bolt)
-            make("UIStroke", {Name = "Px", Thickness = 2, Color = Color3.fromRGB(14, 16, 38)}, bolt)
-            local dot = part(bolt, Color3.fromRGB(80, 86, 112), 6, 6)
-            dot.Position, dot.ZIndex = UDim2.fromOffset(5, 5), 7
-            ropes[index] = {Bolt = bolt, Share = share, Pieces = {}, Links = {}, Broken = false}
-        end
-
-        -- Точка крепления на верхнем краю окна (учитывает поворот окна при падении)
-        local function corner_of(share)
-            local center = root.AbsolutePosition - gui.AbsolutePosition + root.AbsoluteSize / 2
-            local x = root.AbsoluteSize.X * (share - 0.5)
-            local y = -root.AbsoluteSize.Y / 2
-            local a = math.rad(root.Rotation)
-            return center + Vector2.new(x * math.cos(a) - y * math.sin(a), x * math.sin(a) + y * math.cos(a))
-        end
-
-        local function simulate(piece, dt)
-            local nodes = piece.Nodes
-            for _, n in ipairs(nodes) do
-                local velocity = (n.p - n.old) * 0.985
-                n.old = n.p
-                n.p += velocity + GRAVITY * dt * dt
-            end
-            for _ = 1, 14 do
-                if piece.Top then nodes[1].p = piece.Top end
-                if piece.Bottom then nodes[#nodes].p = piece.Bottom end
-                for i = 1, #nodes - 1 do
-                    local a, b = nodes[i], nodes[i + 1]
-                    local delta = b.p - a.p
-                    local length = delta.Magnitude
-                    if length > 0.001 then
-                        local fix = delta * ((length - piece.Rest) / length * 0.5)
-                        a.p += fix
-                        b.p -= fix
-                    end
-                end
-            end
-            if piece.Top then nodes[1].p = piece.Top end
-            if piece.Bottom then nodes[#nodes].p = piece.Bottom end
-        end
-
-        local function draw(rope)
-            local used = 0
-            for _, piece in ipairs(rope.Pieces) do
-                for i = 1, #piece.Nodes - 1 do
-                    used += 1
-                    local link = rope.Links[used]
-                    if not link then
-                        link = makeLink()
-                        rope.Links[used] = link
-                    end
-                    local a, b = piece.Nodes[i].p, piece.Nodes[i + 1].p
-                    local delta = b - a
-                    local middle = (a + b) / 2
-                    link.Visible = true
-                    link.Position = UDim2.fromOffset(middle.X, middle.Y)
-                    link.Size = UDim2.fromOffset(10, math.ceil(delta.Magnitude) + 2)
-                    link.Rotation = math.deg(math.atan2(delta.Y, delta.X)) - 90
-                end
-            end
-            for i = used + 1, #rope.Links do rope.Links[i].Visible = false end
-        end
-
-        local function hide(rope)
-            rope.Bolt.Visible = false
-            for _, link in ipairs(rope.Links) do link.Visible = false end
-        end
-
-        -- Целая верёвка: новые звенья появляются сверху, лишние уходят в потолок
-        local function hang(rope, top, bottom)
-            local distance = (bottom - top).Magnitude
-            local count = math.clamp(math.ceil(distance / LINK), 2, 80)
-            local piece = rope.Pieces[1]
-            if not piece then
-                local nodes = {}
-                for i = 0, count do
-                    table.insert(nodes, node(top:Lerp(bottom, i / count)))
-                end
-                piece = {Nodes = nodes}
-                rope.Pieces = {piece}
-            end
-            local nodes = piece.Nodes
-            while #nodes < count + 1 do table.insert(nodes, 1, node(top)) end
-            while #nodes > count + 1 do table.remove(nodes, 1) end
-            piece.Top, piece.Bottom = top, bottom
-            piece.Rest = distance * 1.006 / count  -- чуть-чуть провисает, как настоящая
-        end
-
-        local function follow(dt)
-            dt = math.min(dt or 1 / 60, 1 / 30)
-            local visible = root.Visible and not window._bollSplash
-            for _, rope in ipairs(ropes) do
-                local top = Vector2.new(
-                    root.AbsolutePosition.X - gui.AbsolutePosition.X + root.AbsoluteSize.X * rope.Share,
-                    -gui.AbsolutePosition.Y)
-                local bottom = corner_of(rope.Share)
-                local whole = visible and scale == 1 and not falling and bottom.Y - top.Y > 6
-                if visible and rope.Retracted then
-                    hide(rope)
-                elseif visible and rope.Retracting then
-                    local elapsed = os.clock() - rope.RetractStartedAt
-                    local alpha = math.clamp(elapsed / 2.8, 0, 1)
-                    local eased = alpha * alpha * (3 - 2 * alpha)
-                    for _, saved in ipairs(rope.RetractNodes) do
-                        local position = saved.From:Lerp(top, eased)
-                        saved.Node.p, saved.Node.old = position, position
-                    end
-                    rope.Bolt.Visible = true
-                    rope.Bolt.Position = UDim2.fromOffset(top.X, top.Y)
-                    draw(rope)
-                    if alpha >= 1 then
-                        rope.Retracting, rope.Retracted = false, true
-                        rope.Pieces, rope.RetractNodes = {}, nil
-                        hide(rope)
-                    end
-                elseif visible and (rope.Broken or straining or whole) then
-                    if rope.Broken then
-                        if rope.Pieces[2] then rope.Pieces[2].Bottom = bottom end
-                    else
-                        hang(rope, top, bottom)
-                    end
-                    for _, piece in ipairs(rope.Pieces) do simulate(piece, dt) end
-                    rope.Bolt.Visible = true
-                    rope.Bolt.Position = UDim2.fromOffset(bottom.X, bottom.Y)
-                    draw(rope)
-                else
-                    hide(rope)
-                    if not rope.Broken and not rope.Retracting and not rope.Retracted then
-                        rope.Pieces = {}
-                    end
-                end
-            end
-        end
-        local heartbeat = game:GetService("RunService").Heartbeat:Connect(follow)
-        gui.Destroying:Connect(function() heartbeat:Disconnect() end)
+        local scale, falling, home, drop = 1, false, nil, nil
+        local enlargeCount = 0
+        local offsetTween
 
         local function play(seconds, style, direction, goal)
             local motion = TweenService:Create(root, TweenInfo.new(seconds, style, direction), goal)
             motion:Play()
             return motion
         end
-        local function unroll()
-            if scale ~= 1 or falling or not root.Visible then return end
-            if drop then drop:Cancel() else home = root.Position end
-            root.Position = home - UDim2.fromOffset(0, 600)
-            drop = play(0.9, Enum.EasingStyle.Back, Enum.EasingDirection.Out, {Position = home})
-            drop.Completed:Connect(function(state)
-                if state == Enum.PlaybackState.Completed then drop = nil end
+
+        local function cancelOffsetTween()
+            if offsetTween then
+                offsetTween:Cancel()
+                offsetTween = nil
+            end
+        end
+
+        local function moveTo(position, seconds)
+            cancelOffsetTween()
+            root:SetAttribute("BollPositionTweenActive", true)
+            offsetTween = play(seconds or 0.22, Enum.EasingStyle.Quad,
+                Enum.EasingDirection.Out, {Position = position})
+            local thisTween = offsetTween
+            thisTween.Completed:Connect(function(state)
+                if offsetTween == thisTween then
+                    offsetTween = nil
+                    root:SetAttribute("BollPositionTweenActive", false)
+                end
             end)
         end
+
+        local function unroll(fromCurrentPosition)
+            if falling or not root.Visible then return end
+            cancelOffsetTween()
+            if drop then
+                drop:Cancel()
+            else
+                home = root.Position
+            end
+            root:SetAttribute("BollPositionTweenActive", true)
+            if not fromCurrentPosition then
+                root.Position = home - UDim2.fromOffset(0, 600)
+            end
+            drop = play(0.9, Enum.EasingStyle.Back, Enum.EasingDirection.Out, {Position = home})
+            local thisDrop = drop
+            thisDrop.Completed:Connect(function(state)
+                if drop == thisDrop and state == Enum.PlaybackState.Completed then
+                    drop = nil
+                    root:SetAttribute("BollPositionTweenActive", false)
+                elseif drop == thisDrop and state == Enum.PlaybackState.Cancelled then
+                    drop = nil
+                end
+            end)
+        end
+
         root:GetPropertyChangedSignal("Visible"):Connect(unroll)
         if not window._bollSplash then task.defer(unroll) end
 
-        -- Разрыв: верхний кусок отпружинивает к потолку, нижний падает вместе с окном
-        local function breakRope(rope, side)
-            local whole = rope.Pieces[1]
-            if not whole or #whole.Nodes < 6 then return end
-            local nodes = whole.Nodes
-            local cut = math.floor(#nodes * 0.5) + math.random(-2, 2)
-            cut = math.clamp(cut, 3, #nodes - 3)
-
-            local upper, lower = {}, {}
-            for i, n in ipairs(nodes) do
-                if i <= cut then
-                    table.insert(upper, n)
-                    local power = i / cut
-                    n.old = n.p + Vector2.new(-side * 7, 11) * power
-                else
-                    table.insert(lower, n)
-                    local power = 1 - (i - cut - 1) / (#nodes - cut)
-                    n.old = n.p - Vector2.new(side * 8, 3) * power
-                end
-            end
-            rope.Pieces = {
-                {Nodes = upper, Top = whole.Top, Rest = whole.Rest * 0.93},
-                {Nodes = lower, Bottom = whole.Bottom, Rest = whole.Rest},
-            }
-            rope.Broken = true
-
-            -- мелкие волокна в месте разрыва
-            local at = nodes[cut].p
-            for _ = 1, 12 do
-                local bit = part(gui, math.random() < 0.5 and LIGHT or BODY_COLOR, 2, math.random(3, 7))
-                bit.AnchorPoint, bit.ZIndex = Vector2.new(0.5, 0.5), 6
-                bit.Position = UDim2.fromOffset(at.X, at.Y)
-                local seconds = math.random(45, 85) / 100
-                TweenService:Create(bit, TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-                    Position = UDim2.fromOffset(at.X + math.random(-45, 45), at.Y + math.random(30, 120)),
-                    Rotation = math.random(-260, 260), BackgroundTransparency = 1}):Play()
-                task.delay(seconds, function() bit:Destroy() end)
-            end
-        end
-
+        -- Падение меню сохраняет прежнюю последовательность анимации, без верёвок и их физики.
         local function snap()
-            falling, straining = true, true
-            if drop then drop:Cancel() drop = nil root.Position = home end
+            if falling then return end
+            falling = true
+            cancelOffsetTween()
+            if drop then
+                drop:Cancel()
+                drop = nil
+            end
+            root:SetAttribute("BollPositionTweenActive", true)
+            if home then root.Position = home end
             local rest = root.Position
             task.spawn(function()
                 for _, shift in ipairs({3, -4, 5, -6, 7}) do
                     play(0.05, Enum.EasingStyle.Sine, Enum.EasingDirection.Out,
                         {Position = rest + UDim2.fromOffset(shift, math.abs(shift))}).Completed:Wait()
-                end
-                follow()
-                straining = false
-                for index, rope in ipairs(ropes) do
-                    breakRope(rope, index == 1 and -1 or 1)
                 end
                 play(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.In,
                     {Rotation = 8, Position = rest + UDim2.fromOffset(0, 210)}).Completed:Wait()
@@ -6725,46 +6616,29 @@ do
                     {Rotation = 6, Position = rest + UDim2.fromOffset(0, 210)}).Completed:Wait()
                 task.wait(0.25)
                 play(1.5, Enum.EasingStyle.Quint, Enum.EasingDirection.InOut,
-                    {Rotation = 0, Position = rest}).Completed:Wait()
+                    {Rotation = 0, Position = rest + UDim2.fromOffset(0, 210)}).Completed:Wait()
                 falling = false
-                unroll()
+                root:SetAttribute("BollPositionTweenActive", false)
+                unroll(true)
             end)
-        end
-        local function beginRopeRetraction()
-            if retractStarted then return end
-            retractStarted = true
-            local startedAt = os.clock()
-            for _, rope in ipairs(ropes) do
-                if rope.Broken and not rope.Retracted and not rope.Retracting then
-                    local saved = {}
-                    for _, piece in ipairs(rope.Pieces) do
-                        for _, ropeNode in ipairs(piece.Nodes) do
-                            table.insert(saved, {Node = ropeNode, From = ropeNode.p})
-                        end
-                    end
-                    rope.RetractNodes = saved
-                    rope.RetractStartedAt = startedAt
-                    rope.Retracting = true
-                end
-            end
         end
 
         window._onScale = function(value)
             local before = scale
             scale = value
-
-            -- Разрыв разрешён только на втором увеличении масштаба за жизнь окна.
-            if value > before and root.Visible and not falling and not hasBrokenRopes then
-                enlargeCount = enlargeCount + 1
-                if enlargeCount >= 2 then
-                    hasBrokenRopes = true
+            if value > before and root.Visible and not falling then
+                enlargeCount += 1
+                if enlargeCount == 1 then
+                    if not home then home = root.Position end
+                    moveTo(home + UDim2.fromOffset(0, 9), 0.24)
+                elseif enlargeCount == 2 then
+                    if not home then home = root.Position end
+                    moveTo(home + UDim2.fromOffset(0, 22), 0.28)
+                elseif enlargeCount >= 3 then
                     snap()
                 end
-            elseif before > value and value <= 1 and hasBrokenRopes and not falling then
-                beginRopeRetraction()
-                unroll()
-            elseif before ~= 1 and value == 1 and not falling then
-                unroll()
+            elseif value < before and root.Visible and not falling and home then
+                moveTo(home, 0.24)
             end
         end
         return window
