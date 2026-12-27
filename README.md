@@ -2,6 +2,8 @@
 
 A pixel-style Roblox UI library inspired by Terraria.
 
+New: Terra-style sliders, premium lock, four new icons, tab groups.
+
 [English](#english) | [Русский](#русский)
 
 ## English
@@ -46,6 +48,53 @@ Window:Lock()              -- fixed again
 print(Window:IsLocked())   -- true / false
 ```
 
+### Premium
+
+A lock covers paid features. Tapping it copies **your** purchase link. No server and no ID lists.
+
+Free script (for everyone):
+
+```lua
+Window:SetPremium({ Link = "https://example.com/buy" })
+
+Section:CreateSlider({ Name = "Normal slider" })
+Section:CreateSlider({ Name = "Paid slider", Premium = true })
+
+local Vip = Window:CreateTab("VIP", nil, { Premium = true })  -- the whole tab is locked
+```
+
+Script for buyers: the same script with one line changed.
+
+```lua
+Window:SetPremium({ Unlocked = true })
+```
+
+`Premium = true` works with any element. A buyer can still share the unlocked script, and a lock can be removed by editing a script. So do not put paid code into the free script: leave the `Callback` there empty.
+
+### Tab icons
+
+The icon is picked from the tab name and content, or set as the second argument of `CreateTab`.
+
+| Icon | For |
+|---|---|
+| `dashboard` | main |
+| `search` | search |
+| `terminal` | scripts, commands |
+| `eye` | visuals |
+| `robot` | auto, farm |
+| `gear` | settings |
+| `coins` | shop, credits |
+| `bell` | notifications |
+| `chevron` | more |
+| `lock` | premium, VIP |
+| `star` | bonus, extra |
+| `masks` | emotes, animations, dances |
+| `sword` | combat, weapons |
+
+### Tab groups
+
+Tabs with the same icon are merged into **one button**. Inside it there are text sub-tabs and a purple frame divider. For example, "Emotes", "Animations" and "Dances" become one button. Built-in tabs are never merged.
+
 ### Window options
 
 | Option | What it does |
@@ -53,6 +102,7 @@ print(Window:IsLocked())   -- true / false
 | `Name / Title, Subtitle` | hub name and subtitle |
 | `Theme` | Terra, Midnight, Crimson, Aurora |
 | `KeySystem, KeySettings` | key system |
+| `Premium` | `{ Link, Unlocked }`, same as `SetPremium` |
 | `Splash, SplashDuration, SplashColor, SplashShade` | loading screen |
 | `LoadingStyle, SplashImage` | loading style and picture |
 | `EasterEgg` | `false` turns the guest off |
@@ -123,6 +173,7 @@ Checks inside a script can be bypassed by anyone who edits it.
 | `Window:AddImages(list)` | your images |
 | `Window:RemoveSizeSetting()` | hides "Size %" |
 | `Window:ShowEasterEgg()` | calls the guest |
+| `Window:SetPremium({Link, Unlocked})` | purchase link or unlock |
 | `Window:OpenDoctor()` | Boll UI Doctor |
 | `Window:Destroy()` | closes the window for good |
 | `Window:ForceDestroy()` | same as Destroy |
@@ -142,7 +193,7 @@ Checks inside a script can be bypassed by anyone who edits it.
 
 | Command | What it does |
 |---|---|
-| `Window:CreateTab(name, icon)` | new tab, icon is optional |
+| `Window:CreateTab(name, icon, {Premium})` | new tab, icon and premium are optional |
 | `Window:GetTab(name)` | finds a tab |
 | `Window:SelectTab(name)` | opens a tab |
 | `Window:RemoveTab(name)` | removes a tab (built-in ones stay) |
@@ -279,6 +330,8 @@ Checks inside a script can be bypassed by anyone who edits it.
 
 Пиксельная UI-библиотека для Roblox в духе Terraria.
 
+Новое: ползунки в стиле Terra, премиум-замок, четыре новые иконки, объединение вкладок.
+
 ### Быстрый старт
 
 ```lua
@@ -319,6 +372,53 @@ Window:Lock()              -- снова закрепить
 print(Window:IsLocked())   -- true / false
 ```
 
+### Премиум
+
+Замок закрывает платные функции. Нажатие на него копирует **твою** ссылку на покупку. Без сервера и списков ID.
+
+Бесплатный скрипт (для всех):
+
+```lua
+Window:SetPremium({ Link = "https://example.com/buy" })
+
+Section:CreateSlider({ Name = "Обычный ползунок" })
+Section:CreateSlider({ Name = "Платный ползунок", Premium = true })
+
+local Vip = Window:CreateTab("VIP", nil, { Premium = true })  -- закрыта вся вкладка
+```
+
+Скрипт для купивших: тот же скрипт с одной изменённой строкой.
+
+```lua
+Window:SetPremium({ Unlocked = true })
+```
+
+`Premium = true` работает с любым элементом. Открытый скрипт покупатель может переслать другим, а замок можно убрать, отредактировав скрипт. Поэтому не клади платный код в бесплатный скрипт: оставь там `Callback` пустым.
+
+### Иконки вкладок
+
+Иконка подбирается по названию и содержимому вкладки или задаётся вторым аргументом `CreateTab`.
+
+| Иконка | Для чего |
+|---|---|
+| `dashboard` | главная |
+| `search` | поиск |
+| `terminal` | скрипты, команды |
+| `eye` | визуал |
+| `robot` | авто, фарм |
+| `gear` | настройки |
+| `coins` | магазин, авторы |
+| `bell` | уведомления |
+| `chevron` | ещё |
+| `lock` | премиум, VIP |
+| `star` | бонусы, дополнительно |
+| `masks` | эмоции, анимации, танцы |
+| `sword` | бой, оружие |
+
+### Объединение вкладок
+
+Вкладки с одинаковой иконкой собираются в **одну кнопку**. Внутри есть текстовые подвкладки и фиолетовая полоса-рамка. Например, «Эмоции», «Анимации» и «Танцы» станут одной кнопкой. Встроенные вкладки не объединяются.
+
 ### Настройки окна
 
 | Параметр | Что делает |
@@ -326,6 +426,7 @@ print(Window:IsLocked())   -- true / false
 | `Name / Title, Subtitle` | название и подзаголовок хаба |
 | `Theme` | Terra, Midnight, Crimson, Aurora |
 | `KeySystem, KeySettings` | кей-система |
+| `Premium` | `{ Link, Unlocked }`, то же, что `SetPremium` |
 | `Splash, SplashDuration, SplashColor, SplashShade` | экран загрузки |
 | `LoadingStyle, SplashImage` | стиль и картинка загрузки |
 | `EasterEgg` | `false` выключает гостя |
@@ -396,6 +497,7 @@ if not Window then return end
 | `Window:AddImages(list)` | свои картинки |
 | `Window:RemoveSizeSetting()` | убирает «Size %» |
 | `Window:ShowEasterEgg()` | вызывает гостя |
+| `Window:SetPremium({Link, Unlocked})` | ссылка на покупку или открытие |
 | `Window:OpenDoctor()` | Boll UI Doctor |
 | `Window:Destroy()` | полностью закрывает окно |
 | `Window:ForceDestroy()` | то же, что Destroy |
@@ -415,7 +517,7 @@ if not Window then return end
 
 | Команда | Что делает |
 |---|---|
-| `Window:CreateTab(name, icon)` | новая вкладка, значок по желанию |
+| `Window:CreateTab(name, icon, {Premium})` | новая вкладка, значок и премиум по желанию |
 | `Window:GetTab(name)` | находит вкладку |
 | `Window:SelectTab(name)` | открывает вкладку |
 | `Window:RemoveTab(name)` | удаляет вкладку (встроенные остаются) |
