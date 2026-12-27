@@ -1,157 +1,8 @@
-# Boll UI Gen 3 (v7.21)
+# Boll UI v7.21
 
-UI-библиотека для Roblox в пиксельном стиле Террарии: окно на верёвках, свой кристалл-логотип, кей-система.
-A Terraria-style pixel UI library for Roblox: a window on ropes, a crystal logo and a built-in key system.
+A pixel-style Roblox UI library inspired by Terraria.
 
-[Русский](#русский) · [English](#english)
-
----
-
-## Русский
-
-### Быстрый старт   
-
-```lua
-local BollUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Diw-grif/Boll-UI/refs/heads/main/Boll_UI_Gen3_v7.21.lua))()
-
-local Window = BollUI:Ignite():CreateWindow({ Name = "Мой хаб", Language = "ru" })
-```
-
-Нужны две команды: `Ignite()` запускает библиотеку, `CreateWindow()` создаёт меню. Без `Ignite()` будет ошибка.
-
-### Первая вкладка
-
-```lua
-local Tab = Window:CreateTab("Функции", "gear")
-local Section = Tab:CreateSection("Основное")
-
-Section:CreateButton({ Name = "Кнопка", Callback = function() print("Нажато") end })
-
-local Toggle = Section:CreateToggle({
-    Id = "MyToggle", Name = "Переключатель", Default = false,
-    Callback = function(value) print(value) end,
-})
-
-Section:CreateSlider({
-    Id = "MySlider", Name = "Слайдер", Min = 0, Max = 100, Default = 50,
-    Callback = function(value) print(value) end,
-})
-
-Section:CreateDropdown({
-    Id = "MyList", Name = "Список", Options = { "Один", "Два" }, Default = "Один",
-    Callback = function(value) print(value) end,
-})
-
-Section:CreateTextbox({
-    Name = "Текст", Placeholder = "Напиши что-нибудь",
-    Callback = function(value) print(value) end,
-})
-
-Section:CreateColorPicker({ Name = "Цвет", Callback = function(color) print(color) end })
-
-Section:CreateKeybind({ Name = "Клавиша", Default = Enum.KeyCode.E, Callback = function() print("E") end })
-
-BollUI:Notify("Мой хаб", "Всё загружено", 3)
-```
-
-У переключателя, слайдера и списка есть `:Get()` и `:Set(значение)`.
-
-### Настройки окна
-
-| Параметр | Что делает |
-|---|---|
-| `Name`, `Subtitle` | Название и подпись |
-| `Theme` | `Terra`, `Midnight`, `Crimson`, `Aurora` |
-| `Language = "ru"` | Русский интерфейс |
-| `Splash = false` | Без экрана загрузки |
-| `SplashColor` | `red`, `green`, `yellow`, `purple` |
-| `SplashShade` | Оттенок от 1 до 6 |
-| `SplashDuration` | Длительность загрузки в секундах |
-| `EasterEgg = false` | Выключить пиксельного человечка |
-| `KeySystem`, `KeySettings` | Кей-система |
-
-### Кей-система
-
-```lua
-local Window = BollUI:Ignite():CreateWindow({
-    Name = "Мой хаб",
-    KeySystem = true,
-    KeySettings = {
-        Key = { "MY-KEY" },
-        SaveKey = true,
-        KeyLink = "https://example.com/key",
-        Note = "Получи ключ по ссылке",
-        MaxAttempts = 5,
-    },
-})
-if not Window then return end
-```
-
-Вместо `Key` можно использовать `Secret` (свой ключ для каждого игрока, его выдаёт `BollUI:MakeUserKey(userId, secret)`), `UserKeys` (таблица `[UserId] = ключ`) или `Validate` (своя функция проверки, должна вернуть `true`).
-
-Проверка идёт на стороне игрока, поэтому это не защита от взлома.
-
-### Все элементы секции
-
-| Метод | Элемент |
-|---|---|
-| `CreateButton`, `CreateConfirmButton` | Кнопка и кнопка с подтверждением |
-| `CreateButtonGroup` | Несколько кнопок |
-| `CreateToggle`, `CreateSwitchGroup` | Переключатели |
-| `CreateSlider`, `CreateStepper` | Числа |
-| `CreateDropdown`, `CreateMultiDropdown` | Списки с одним или несколькими выборами |
-| `CreateRadioGroup`, `CreateSegmentedControl` | Выбор варианта |
-| `CreateTextbox`, `CreateSearchBox`, `CreateSearchFilter` | Ввод и поиск |
-| `CreateColorPicker`, `CreateColorPreset` | Цвета |
-| `CreateKeybind`, `CreateKeybindHint` | Клавиши |
-| `CreateLabel`, `CreateParagraph`, `CreateDivider` | Текст и разделители |
-| `CreateProgressBar` | Полоса прогресса |
-| `CreateStatusCard`, `CreateInfoCard` | Карточки |
-| `CreateCollapsible` | Сворачиваемый блок |
-| `CreateNotificationButton` | Кнопка с уведомлением |
-| `CreatePlayerSpectator` | Наблюдение за игроками |
-
-### Управление окном
-
-| Команда | Что делает |
-|---|---|
-| `Window:SelectTab(name)`, `Window:RemoveTab(name)` | Открыть или убрать вкладку |
-| `Window:SetScale(1.2)` | Размер от 0.7 до 1.4 |
-| `Window:Center()`, `Window:ResetPosition()` | Вернуть на место |
-| `Window:SetHotkey(Enum.KeyCode.K)` | Клавиша скрытия (по умолчанию правый Ctrl) |
-| `Window:SetLanguage("ru")` | Русский язык |
-| `Window:SaveConfig()`, `Window:LoadConfig()` | Сохранить и загрузить настройки |
-| `Window:AllOff()` | Выключить все переключатели |
-| `Window:Confirm({ Message = "Точно?" })` | Окно подтверждения |
-| `Window:RegisterCommand(name, fn, desc)` | Своя команда |
-| `Window:OpenCommandPalette()` | Палитра команд |
-| `Window:Destroy()` | Закрыть меню |
-
-### Темы и внешний вид
-
-`BollUI:SetTheme(name)`, `BollUI:AddTheme(name, colors)`, `BollUI:RemoveTheme(name)`, `BollUI:SetColor(key, color)`, `BollUI:SetLogo("rbxassetid://ID")`, `BollUI:SetCornerRadius(n)`, `BollUI:SetTransparency(n)`, `BollUI:SetAnimationsEnabled(false)`.
-
-Профили: `CreateProfile`, `LoadProfile`, `DeleteProfile`, `ExportProfile`, `ImportProfile`.
-
-### Фишки
-
-- Окно спускается на двух верёвках из пиксельных звеньев.
-- Увеличь размер выше 100% в настройках: окно задёргается, верёвки порвутся, окно упадёт и вернётся.
-- Кристалл нарисован прямо в коде, загружать картинку не нужно.
-- Готовые вкладки: Main, Credits, Search, Settings и уведомления.
-- Boll UI Doctor находит проблемы интерфейса.
-
-### Пасхалки
-
-- Иногда из-за края окна выглядывает пиксельный человечек. Нажми на него два раза подряд.
-- Нажми три раза на логотип за две секунды: откроется Doctor.
-- Нетерпеливым: `Window:ShowEasterEgg()`.
-
-### Как я это делал
-
-Я хотел библиотеку, которую узнаёшь с первого взгляда, а не очередное плоское меню. Делал версию за версией: пробовал, смотрел, что не нравится, и переделывал. Сначала была тема Aurora, потом я пришёл к пиксельному стилю Террарии. Отдельно доводил экран загрузки, верёвки и логотип, чтобы окно ощущалось живым.
-
----
+[English](#english) | [Русский](#русский)
 
 ## English
 
@@ -159,140 +10,540 @@ if not Window then return end
 
 ```lua
 local BollUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Diw-grif/Boll-UI/refs/heads/main/Boll_UI_Gen3_v7.21.lua"))()
+BollUI:Ignite()
 
-local Window = BollUI:Ignite():CreateWindow({ Name = "My Hub" })
+local Window = BollUI:CreateWindow({ Name = "My Hub" })
 ```
 
-It takes two calls: `Ignite()` starts the library and `CreateWindow()` builds the menu. Without `Ignite()` you get an error.
+### Example
 
-### Your first tab
+A ready template for beginners or for those who don't feel like writing it. It is optional.
 
 ```lua
-local Tab = Window:CreateTab("Features", "gear")
-local Section = Tab:CreateSection("Basics")
+local BollUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Diw-grif/Boll-UI/refs/heads/main/Boll_UI_Gen3_v7.21.lua"))()
+BollUI:Ignite()
 
-Section:CreateButton({ Name = "Button", Callback = function() print("Clicked") end })
+local Window = BollUI:CreateWindow({ Name = "My Hub" })
+local Tab = Window:CreateTab("Main Features")
+local Section = Tab:CreateSection("Section")
 
-local Toggle = Section:CreateToggle({
-    Id = "MyToggle", Name = "Toggle", Default = false,
-    Callback = function(value) print(value) end,
-})
-
-Section:CreateSlider({
-    Id = "MySlider", Name = "Slider", Min = 0, Max = 100, Default = 50,
-    Callback = function(value) print(value) end,
-})
-
-Section:CreateDropdown({
-    Id = "MyList", Name = "List", Options = { "One", "Two" }, Default = "One",
-    Callback = function(value) print(value) end,
-})
-
-Section:CreateTextbox({
-    Name = "Text", Placeholder = "Type something",
-    Callback = function(value) print(value) end,
-})
-
-Section:CreateColorPicker({ Name = "Color", Callback = function(color) print(color) end })
-
-Section:CreateKeybind({ Name = "Key", Default = Enum.KeyCode.E, Callback = function() print("E") end })
-
-BollUI:Notify("My Hub", "Loaded", 3)
+Section:CreateButton({ Name = "Button", Callback = function()
+    BollUI:Notify("My Hub", "It works")
+end })
+Section:CreateToggle({ Id = "MyToggle", Name = "Toggle", Default = false,
+    Callback = function(on) print(on) end })
+Section:CreateSlider({ Id = "MySlider", Name = "Speed", Min = 0, Max = 100, Default = 50,
+    Callback = function(value) print(value) end })
 ```
 
-Toggles, sliders and dropdowns have `:Get()` and `:Set(value)`.
+### Lock
+
+The menu and the Boll button are **locked by default**. Unlock the menu to drag it by the top bar.
+
+```lua
+Window:Unlock()            -- the menu can be moved
+Window:Lock()              -- fixed again
+print(Window:IsLocked())   -- true / false
+```
 
 ### Window options
 
-| Option | Effect |
+| Option | What it does |
 |---|---|
-| `Name`, `Subtitle` | Title and subtitle |
-| `Theme` | `Terra`, `Midnight`, `Crimson`, `Aurora` |
-| `Language = "ru"` | Russian interface |
-| `Splash = false` | No loading screen |
-| `SplashColor` | `red`, `green`, `yellow`, `purple` |
-| `SplashShade` | Shade from 1 to 6 |
-| `SplashDuration` | Loading time in seconds |
-| `EasterEgg = false` | Hide the pixel guy |
-| `KeySystem`, `KeySettings` | Key system |
+| `Name / Title, Subtitle` | hub name and subtitle |
+| `Theme` | Terra, Midnight, Crimson, Aurora |
+| `KeySystem, KeySettings` | key system |
+| `Splash, SplashDuration, SplashColor, SplashShade` | loading screen |
+| `LoadingStyle, SplashImage` | loading style and picture |
+| `EasterEgg` | `false` turns the guest off |
+| `Language` | `"ru"` for Russian |
+| `SizeSetting` | `false` hides "Size %" |
+| `Scale, Responsive` | size and screen fitting |
+| `Transparency, Palette, Particles, Images, RPG` | personalization |
 
 ### Key system
 
 ```lua
-local Window = BollUI:Ignite():CreateWindow({
+local Window = BollUI:CreateWindow({
     Name = "My Hub",
     KeySystem = true,
     KeySettings = {
-        Key = { "MY-KEY" },
+        Key = "MY-KEY",
         SaveKey = true,
-        KeyLink = "https://example.com/key",
-        Note = "Get your key from the link",
+        KeyLink = "https://example.com/getkey",
         MaxAttempts = 5,
     },
 })
 if not Window then return end
 ```
 
-Instead of `Key` you can use `Secret` (a personal key per player, made by `BollUI:MakeUserKey(userId, secret)`), `UserKeys` (a `[UserId] = key` table) or `Validate` (your own function that returns `true`).
-
-The check runs on the player's side, so it is not tamper-proof.
-
-### All section elements
-
-| Method | Element |
+| KeySettings | What it does |
 |---|---|
-| `CreateButton`, `CreateConfirmButton` | Button and confirm button |
-| `CreateButtonGroup` | Several buttons |
-| `CreateToggle`, `CreateSwitchGroup` | Toggles |
-| `CreateSlider`, `CreateStepper` | Numbers |
-| `CreateDropdown`, `CreateMultiDropdown` | Single and multi select |
-| `CreateRadioGroup`, `CreateSegmentedControl` | Pick one |
-| `CreateTextbox`, `CreateSearchBox`, `CreateSearchFilter` | Input and search |
-| `CreateColorPicker`, `CreateColorPreset` | Colors |
-| `CreateKeybind`, `CreateKeybindHint` | Keys |
-| `CreateLabel`, `CreateParagraph`, `CreateDivider` | Text and dividers |
-| `CreateProgressBar` | Progress bar |
-| `CreateStatusCard`, `CreateInfoCard` | Cards |
-| `CreateCollapsible` | Collapsible block |
-| `CreateNotificationButton` | Button with a notification |
-| `CreatePlayerSpectator` | Player spectator |
+| `Title, Subtitle, Note` | key window texts |
+| `Key` | one key or a list |
+| `UserKeys` | `{ [userId] = "key" }` |
+| `Secret` | personal keys from `MakeUserKey` |
+| `Validate` | `function(key, player)` returns true/false |
+| `SaveKey, FileName` | remember the key |
+| `KeyLink` | "copy key link" button |
+| `MaxAttempts` | tries, 5 by default |
+| `Theme` | key window theme |
 
-### Window control
+Checks inside a script can be bypassed by anyone who edits it.
 
-| Call | Effect |
+### All commands
+
+#### Setup and window
+
+| Command | What it does |
 |---|---|
-| `Window:SelectTab(name)`, `Window:RemoveTab(name)` | Open or remove a tab |
-| `Window:SetScale(1.2)` | Size from 0.7 to 1.4 |
-| `Window:Center()`, `Window:ResetPosition()` | Move the window back |
-| `Window:SetHotkey(Enum.KeyCode.K)` | Hide key (Right Ctrl by default) |
-| `Window:SetLanguage("ru")` | Switch to Russian |
-| `Window:SaveConfig()`, `Window:LoadConfig()` | Save and load settings |
-| `Window:AllOff()` | Turn every toggle off |
-| `Window:Confirm({ Message = "Sure?" })` | Confirmation dialog |
-| `Window:RegisterCommand(name, fn, desc)` | Custom command |
-| `Window:OpenCommandPalette()` | Command palette |
-| `Window:Destroy()` | Close the menu |
+| `BollUI:Ignite()` | turns the library on |
+| `BollUI:CreateWindow(options)` | creates the menu |
+| `BollUI:Initialize(options)` | opens the default window |
+| `BollUI:GetVersion()` | version |
+| `BollUI:Destroy()` | removes the library |
+| `BollUI:Notify(title, message, seconds, options)` | notification |
+| `BollUI:SetTitle(title, subtitle)` | menu title |
+| `BollUI:SetBranding(name, subtitle)` | brand name |
+| `BollUI:SetLogo(asset)` | image for logo objects |
+| `BollUI:SetTransparency(value)` | transparency |
+| `BollUI:SetCornerRadius(radius)` | corner radius |
+| `Window:SetTitle(title, subtitle)` | window title |
+| `Window:Center()` | centers the menu |
+| `Window:ResetPosition()` | resets positions |
+| `Window:SetScale(value)` | size, 1 = 100% |
+| `Window:SetResponsiveEnabled(enabled)` | fit to screen |
+| `Window:GetResponsiveInfo()` | screen fit info |
+| `Window:SetTabPosition("Left")` | tabs: Left, Top, Bottom |
+| `Window:SetHotkey(Enum.KeyCode.X)` | show/hide key |
+| `Window:SetLanguage("ru")` | built-in text language |
+| `Window:SetTransparency(value)` | window transparency |
+| `Window:SetRPG(value)` | RPG style |
+| `Window:SetParticles(config)` | particles |
+| `Window:AddImages(list)` | your images |
+| `Window:RemoveSizeSetting()` | hides "Size %" |
+| `Window:ShowEasterEgg()` | calls the guest |
+| `Window:OpenDoctor()` | Boll UI Doctor |
+| `Window:Destroy()` | closes the window for good |
+| `Window:ForceDestroy()` | same as Destroy |
 
-### Themes and looks
+#### Lock
 
-`BollUI:SetTheme(name)`, `BollUI:AddTheme(name, colors)`, `BollUI:RemoveTheme(name)`, `BollUI:SetColor(key, color)`, `BollUI:SetLogo("rbxassetid://ID")`, `BollUI:SetCornerRadius(n)`, `BollUI:SetTransparency(n)`, `BollUI:SetAnimationsEnabled(false)`.
+| Command | What it does |
+|---|---|
+| `Window:Lock(reason)` | fixes the menu and the Boll button |
+| `Window:Unlock()` | allows moving them |
+| `Window:IsLocked()` | true or false |
+| `Window:GetLockState()` | lock details |
+| `Window:LockMenu(reason)` | same as Lock |
+| `Window:UnlockMenu()` | same as Unlock |
 
-Profiles: `CreateProfile`, `LoadProfile`, `DeleteProfile`, `ExportProfile`, `ImportProfile`.
+#### Tabs and sections
 
-### Features
+| Command | What it does |
+|---|---|
+| `Window:CreateTab(name, icon)` | new tab, icon is optional |
+| `Window:GetTab(name)` | finds a tab |
+| `Window:SelectTab(name)` | opens a tab |
+| `Window:RemoveTab(name)` | removes a tab (built-in ones stay) |
+| `Tab:CreateSection(name, side)` | new section |
 
-- The window drops in on two ropes made of pixel links.
-- Set the size above 100% in Settings: the window shakes, the ropes snap, it falls and comes back.
-- The crystal logo is drawn in code, so there is no image to upload.
-- Ready-made tabs: Main, Credits, Search, Settings and notifications.
-- Boll UI Doctor finds interface problems.
+#### Elements
 
-### Easter eggs
+| Command | What it does |
+|---|---|
+| `Section:CreateButton({Name, Callback})` | button |
+| `Section:CreateToggle({Id, Name, Default, Callback})` | switch |
+| `Section:CreateSlider({Id, Name, Min, Max, Default, Callback})` | slider, the number can be typed |
+| `Section:CreateStepper({Id, Name, Min, Max, Step, Default, Callback})` | plus and minus |
+| `Section:CreateDropdown({Id, Name, Options, Default, Callback})` | list |
+| `Section:CreateMultiDropdown({Id, Name, Options, Default, Callback})` | multi choice list |
+| `Section:CreateTextbox({Id, Name, Placeholder, Default, Callback})` | text input |
+| `Section:CreateKeybind({Name, Default, Callback})` | key binding |
+| `Section:CreateColorPicker({Id, Name, Default, Callback})` | color |
+| `Section:CreateColorPreset({Id, Name, Presets, Default, Callback})` | ready colors |
+| `Section:CreateButtonGroup({Buttons, Callback})` | row of buttons |
+| `Section:CreateRadioGroup({Id, Options, Default, Callback})` | one of several |
+| `Section:CreateSegmentedControl({Id, Options, Default, Callback})` | segments |
+| `Section:CreateSwitchGroup({Items})` | group of switches |
+| `Section:CreateConfirmButton({Name, ConfirmText, Callback})` | button with confirmation |
+| `Section:CreateNotificationButton({Name, Title, Message, Duration})` | shows a notification |
+| `Section:CreateSearchBox({Placeholder, Default, Callback})` | search field |
+| `Section:CreateSearchFilter({Items, Placeholder, Callback})` | filter a list |
+| `Section:CreateParagraph({Content})` | long text |
+| `Section:CreateLabel({Text, TextSize, Color, Bold, Alignment})` | label |
+| `Section:CreateDivider()` | divider line |
+| `Section:CreateProgressBar({Name, Min, Max, Default, Color})` | progress |
+| `Section:CreateStatusCard({Title, Description, Color})` | status card |
+| `Section:CreateInfoCard({Title, Description, Height})` | info card |
+| `Section:CreateCollapsible({Name, Height})` | collapsible block |
+| `Section:CreateKeybindHint({Name, Key})` | key hint |
+| `Section:CreatePlayerSpectator({Title})` | player list |
 
-- Sometimes a pixel guy peeks out from behind the window. Tap him twice.
-- Tap the logo three times within two seconds to open the Doctor.
-- Impatient? `Window:ShowEasterEgg()`.
+#### Themes
 
-### How I made it
+| Command | What it does |
+|---|---|
+| `BollUI:SetTheme(name)` | changes the theme |
+| `BollUI:GetThemes()` | theme names |
+| `BollUI:GetTheme(name)` | theme colors |
+| `BollUI:GetThemeSnapshot(name)` | copy of a theme |
+| `BollUI:RegisterTheme(name, values, baseName)` | registers a theme |
+| `BollUI:AddTheme(name, colors)` | adds it to the selector |
+| `BollUI:RemoveTheme(name)` | removes from the selector |
+| `BollUI:RemoveAllThemes()` | keeps only Terra |
+| `BollUI:ValidateTheme(values, baseName)` | checks a theme |
+| `BollUI:SetColor(key, color)` | one color |
+| `BollUI:GetColorPalette()` | palette |
+| `BollUI:CreatePaletteTheme(color, baseTheme)` | theme from one color |
+| `BollUI:BindTheme(instance, map)` | your object follows the theme |
+| `BollUI:UnbindTheme(instance)` | removes the binding |
+| `BollUI:RefreshThemeBindings()` | refreshes bindings |
+| `Window:CreateThemeStudio(section)` | theme picker |
 
-I wanted a library you recognize at a glance, not another flat menu. I built it version by version: tried it, noticed what I did not like and reworked it. It started with the Aurora theme and then moved to a Terraria pixel style. I spent extra time on the loading screen, the ropes and the logo so the window feels alive.
+#### Animations
+
+| Command | What it does |
+|---|---|
+| `BollUI:SetMotion({Enabled, Reduced, Speed})` | animation settings |
+| `BollUI:GetMotion()` | current settings |
+| `BollUI:SetAnimation(name, config)` | one animation |
+| `BollUI:SetAnimationSpeed(speed)` | speed |
+| `BollUI:SetAnimationsEnabled(enabled)` | on or off |
+| `BollUI:SetAnimationPreset(name)` | preset |
+| `BollUI:GetAnimationPreset()` | current preset |
+| `BollUI:GetAnimationConfig(category)` | animation details |
+| `Window:CreateMotionStudio(section)` | animation settings panel |
+
+#### Saving and profiles
+
+| Command | What it does |
+|---|---|
+| `Window:SaveConfig()` | saves settings to a file |
+| `Window:LoadConfig()` | loads them |
+| `Window:AllOff()` | all toggles off |
+| `Window:CreateProfileManager(section)` | profile panel |
+| `BollUI:RegisterControl(id, control)` | adds your element to profiles |
+| `BollUI:CaptureProfile()` | current values |
+| `BollUI:ExportProfile()` | profile as JSON |
+| `BollUI:ImportProfile(json)` | loads JSON |
+| `BollUI:ValidateProfile(json)` | checks JSON |
+| `BollUI:CreateProfile(name)` | profile in memory |
+| `BollUI:LoadProfile(name)` | loads it |
+| `BollUI:DeleteProfile(name)` | deletes it |
+| `BollUI:GetProfiles()` | profiles list |
+| `BollUI:CreateFileProfileStorage(options)` | file storage |
+| `BollUI:SetProfileStorage(adapter)` | your storage |
+| `BollUI:GetProfileStorageInfo()` | storage info |
+| `BollUI:SavePersistentProfile(name)` | saves to storage |
+| `BollUI:LoadPersistentProfile(name)` | loads from storage |
+| `BollUI:DeletePersistentProfile(name)` | deletes from storage |
+| `BollUI:ListPersistentProfiles()` | stored profiles |
+
+#### Dialogs and commands
+
+| Command | What it does |
+|---|---|
+| `Window:Confirm(options)` | confirmation window |
+| `Window:CreateConfirmDialog(section, options)` | confirmation in a section |
+| `Window:RegisterCommand(name, callback, description)` | your command |
+| `Window:OpenCommandPalette()` | command list |
+| `BollUI:CreateConfirmDialog(window, options)` | dialog for a window |
+
+#### Keys
+
+| Command | What it does |
+|---|---|
+| `BollUI:CreateKeySystem(settings)` | shows the key window, returns true/false |
+| `BollUI:MakeUserKey(userId, secret)` | personal key |
+
+#### Events and diagnostics
+
+| Command | What it does |
+|---|---|
+| `BollUI:On(event, callback)` | subscribes, returns a handle |
+| `BollUI:Off(handle)` | unsubscribes |
+| `BollUI:SafeCall(source, callback, ...)` | call with error logging |
+| `BollUI:LogError(source, message, metadata)` | adds an error |
+| `BollUI:GetErrorLog(limit)` | error log |
+| `BollUI:ClearErrorLog()` | clears it |
+| `BollUI:GetDiagnostics()` | diagnostics |
+| `BollUI:RunSelfTests()` | self tests |
+| `BollUI:GetRuntimeInfo()` | environment |
+| `BollUI:GetCompatibilityReport()` | compatibility |
+| `BollUI:SetPerformanceOptions(options)` | performance settings |
+| `BollUI:GetPerformanceInfo()` | performance data |
+| `BollUI:Measure(label, callback, ...)` | measures time |
+
+## Русский
+
+Пиксельная UI-библиотека для Roblox в духе Terraria.
+
+### Быстрый старт
+
+```lua
+local BollUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Diw-grif/Boll-UI/refs/heads/main/Boll_UI_Gen3_v7.21.lua"))()
+BollUI:Ignite()
+
+local Window = BollUI:CreateWindow({ Name = "Мой хаб" })
+```
+
+### Пример
+
+Готовый шаблон для тех, кто не разбирается или кому лень писать самому. Он не обязателен.
+
+```lua
+local BollUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Diw-grif/Boll-UI/refs/heads/main/Boll_UI_Gen3_v7.21.lua"))()
+BollUI:Ignite()
+
+local Window = BollUI:CreateWindow({ Name = "Мой хаб" })
+local Tab = Window:CreateTab("Главная")
+local Section = Tab:CreateSection("Раздел")
+
+Section:CreateButton({ Name = "Кнопка", Callback = function()
+    BollUI:Notify("Мой хаб", "Работает")
+end })
+Section:CreateToggle({ Id = "MyToggle", Name = "Toggle", Default = false,
+    Callback = function(on) print(on) end })
+Section:CreateSlider({ Id = "MySlider", Name = "Значение", Min = 0, Max = 100, Default = 50,
+    Callback = function(value) print(value) end })
+```
+
+### Блокировка (Lock)
+
+Меню и кнопка Boll **по умолчанию закреплены**. Чтобы двигать меню за верхнюю панель, разблокируйте его.
+
+```lua
+Window:Unlock()            -- можно двигать
+Window:Lock()              -- снова закрепить
+print(Window:IsLocked())   -- true / false
+```
+
+### Настройки окна
+
+| Параметр | Что делает |
+|---|---|
+| `Name / Title, Subtitle` | название и подзаголовок хаба |
+| `Theme` | Terra, Midnight, Crimson, Aurora |
+| `KeySystem, KeySettings` | кей-система |
+| `Splash, SplashDuration, SplashColor, SplashShade` | экран загрузки |
+| `LoadingStyle, SplashImage` | стиль и картинка загрузки |
+| `EasterEgg` | `false` выключает гостя |
+| `Language` | `"ru"` для русского |
+| `SizeSetting` | `false` убирает «Size %» |
+| `Scale, Responsive` | размер и подгонка под экран |
+| `Transparency, Palette, Particles, Images, RPG` | персонализация |
+
+### Кей-система
+
+```lua
+local Window = BollUI:CreateWindow({
+    Name = "My Hub",
+    KeySystem = true,
+    KeySettings = {
+        Key = "MY-KEY",
+        SaveKey = true,
+        KeyLink = "https://example.com/getkey",
+        MaxAttempts = 5,
+    },
+})
+if not Window then return end
+```
+
+| KeySettings | Что делает |
+|---|---|
+| `Title, Subtitle, Note` | тексты окна ключа |
+| `Key` | один ключ или список |
+| `UserKeys` | `{ [userId] = "ключ" }` |
+| `Secret` | личные ключи из `MakeUserKey` |
+| `Validate` | `function(key, player)` возвращает true/false |
+| `SaveKey, FileName` | запомнить ключ |
+| `KeyLink` | кнопка копирования ссылки |
+| `MaxAttempts` | число попыток, по умолчанию 5 |
+| `Theme` | тема окна ключа |
+
+Проверку внутри скрипта может обойти тот, кто умеет его менять.
+
+### Все команды
+
+#### Запуск и окно
+
+| Команда | Что делает |
+|---|---|
+| `BollUI:Ignite()` | включает библиотеку |
+| `BollUI:CreateWindow(options)` | создаёт меню |
+| `BollUI:Initialize(options)` | открывает стандартное окно |
+| `BollUI:GetVersion()` | версия |
+| `BollUI:Destroy()` | удаляет библиотеку |
+| `BollUI:Notify(title, message, seconds, options)` | уведомление |
+| `BollUI:SetTitle(title, subtitle)` | заголовок меню |
+| `BollUI:SetBranding(name, subtitle)` | название бренда |
+| `BollUI:SetLogo(asset)` | картинка для логотипа |
+| `BollUI:SetTransparency(value)` | прозрачность |
+| `BollUI:SetCornerRadius(radius)` | скругление углов |
+| `Window:SetTitle(title, subtitle)` | заголовок окна |
+| `Window:Center()` | ставит меню по центру |
+| `Window:ResetPosition()` | сбрасывает позицию |
+| `Window:SetScale(value)` | размер, 1 = 100% |
+| `Window:SetResponsiveEnabled(enabled)` | подгонка под экран |
+| `Window:GetResponsiveInfo()` | сведения о подгонке |
+| `Window:SetTabPosition("Left")` | вкладки: Left, Top, Bottom |
+| `Window:SetHotkey(Enum.KeyCode.X)` | клавиша показа меню |
+| `Window:SetLanguage("ru")` | язык встроенных текстов |
+| `Window:SetTransparency(value)` | прозрачность окна |
+| `Window:SetRPG(value)` | RPG-оформление |
+| `Window:SetParticles(config)` | частицы |
+| `Window:AddImages(list)` | свои картинки |
+| `Window:RemoveSizeSetting()` | убирает «Size %» |
+| `Window:ShowEasterEgg()` | вызывает гостя |
+| `Window:OpenDoctor()` | Boll UI Doctor |
+| `Window:Destroy()` | полностью закрывает окно |
+| `Window:ForceDestroy()` | то же, что Destroy |
+
+#### Блокировка
+
+| Команда | Что делает |
+|---|---|
+| `Window:Lock(reason)` | закрепляет меню и кнопку Boll |
+| `Window:Unlock()` | разрешает их двигать |
+| `Window:IsLocked()` | true или false |
+| `Window:GetLockState()` | подробности блокировки |
+| `Window:LockMenu(reason)` | то же, что Lock |
+| `Window:UnlockMenu()` | то же, что Unlock |
+
+#### Вкладки и секции
+
+| Команда | Что делает |
+|---|---|
+| `Window:CreateTab(name, icon)` | новая вкладка, значок по желанию |
+| `Window:GetTab(name)` | находит вкладку |
+| `Window:SelectTab(name)` | открывает вкладку |
+| `Window:RemoveTab(name)` | удаляет вкладку (встроенные остаются) |
+| `Tab:CreateSection(name, side)` | новая секция |
+
+#### Элементы
+
+| Команда | Что делает |
+|---|---|
+| `Section:CreateButton({Name, Callback})` | кнопка |
+| `Section:CreateToggle({Id, Name, Default, Callback})` | переключатель |
+| `Section:CreateSlider({Id, Name, Min, Max, Default, Callback})` | ползунок, число можно вписать |
+| `Section:CreateStepper({Id, Name, Min, Max, Step, Default, Callback})` | плюс и минус |
+| `Section:CreateDropdown({Id, Name, Options, Default, Callback})` | список |
+| `Section:CreateMultiDropdown({Id, Name, Options, Default, Callback})` | список с несколькими выборами |
+| `Section:CreateTextbox({Id, Name, Placeholder, Default, Callback})` | ввод текста |
+| `Section:CreateKeybind({Name, Default, Callback})` | назначение клавиши |
+| `Section:CreateColorPicker({Id, Name, Default, Callback})` | выбор цвета |
+| `Section:CreateColorPreset({Id, Name, Presets, Default, Callback})` | готовые цвета |
+| `Section:CreateButtonGroup({Buttons, Callback})` | группа кнопок |
+| `Section:CreateRadioGroup({Id, Options, Default, Callback})` | один из нескольких |
+| `Section:CreateSegmentedControl({Id, Options, Default, Callback})` | сегменты |
+| `Section:CreateSwitchGroup({Items})` | группа переключателей |
+| `Section:CreateConfirmButton({Name, ConfirmText, Callback})` | кнопка с подтверждением |
+| `Section:CreateNotificationButton({Name, Title, Message, Duration})` | показывает уведомление |
+| `Section:CreateSearchBox({Placeholder, Default, Callback})` | поле поиска |
+| `Section:CreateSearchFilter({Items, Placeholder, Callback})` | фильтр списка |
+| `Section:CreateParagraph({Content})` | абзац |
+| `Section:CreateLabel({Text, TextSize, Color, Bold, Alignment})` | надпись |
+| `Section:CreateDivider()` | разделитель |
+| `Section:CreateProgressBar({Name, Min, Max, Default, Color})` | полоса прогресса |
+| `Section:CreateStatusCard({Title, Description, Color})` | карточка статуса |
+| `Section:CreateInfoCard({Title, Description, Height})` | информационная карточка |
+| `Section:CreateCollapsible({Name, Height})` | сворачиваемый блок |
+| `Section:CreateKeybindHint({Name, Key})` | подсказка клавиши |
+| `Section:CreatePlayerSpectator({Title})` | список игроков |
+
+#### Темы
+
+| Команда | Что делает |
+|---|---|
+| `BollUI:SetTheme(name)` | меняет тему |
+| `BollUI:GetThemes()` | список тем |
+| `BollUI:GetTheme(name)` | цвета темы |
+| `BollUI:GetThemeSnapshot(name)` | копия темы |
+| `BollUI:RegisterTheme(name, values, baseName)` | регистрирует тему |
+| `BollUI:AddTheme(name, colors)` | добавляет в переключатель |
+| `BollUI:RemoveTheme(name)` | убирает из переключателя |
+| `BollUI:RemoveAllThemes()` | оставляет только Terra |
+| `BollUI:ValidateTheme(values, baseName)` | проверяет тему |
+| `BollUI:SetColor(key, color)` | один цвет |
+| `BollUI:GetColorPalette()` | палитра |
+| `BollUI:CreatePaletteTheme(color, baseTheme)` | тема из одного цвета |
+| `BollUI:BindTheme(instance, map)` | свой объект следует теме |
+| `BollUI:UnbindTheme(instance)` | убирает привязку |
+| `BollUI:RefreshThemeBindings()` | обновляет привязки |
+| `Window:CreateThemeStudio(section)` | выбор темы |
+
+#### Анимации
+
+| Команда | Что делает |
+|---|---|
+| `BollUI:SetMotion({Enabled, Reduced, Speed})` | настройки анимаций |
+| `BollUI:GetMotion()` | текущие настройки |
+| `BollUI:SetAnimation(name, config)` | одна анимация |
+| `BollUI:SetAnimationSpeed(speed)` | скорость |
+| `BollUI:SetAnimationsEnabled(enabled)` | включить или выключить |
+| `BollUI:SetAnimationPreset(name)` | набор настроек |
+| `BollUI:GetAnimationPreset()` | текущий набор |
+| `BollUI:GetAnimationConfig(category)` | параметры анимации |
+| `Window:CreateMotionStudio(section)` | панель настроек анимаций |
+
+#### Сохранение и профили
+
+| Команда | Что делает |
+|---|---|
+| `Window:SaveConfig()` | сохраняет настройки в файл |
+| `Window:LoadConfig()` | загружает их |
+| `Window:AllOff()` | выключает все тогглы |
+| `Window:CreateProfileManager(section)` | панель профилей |
+| `BollUI:RegisterControl(id, control)` | добавляет свой элемент в профили |
+| `BollUI:CaptureProfile()` | текущие значения |
+| `BollUI:ExportProfile()` | профиль в JSON |
+| `BollUI:ImportProfile(json)` | загружает JSON |
+| `BollUI:ValidateProfile(json)` | проверяет JSON |
+| `BollUI:CreateProfile(name)` | профиль в памяти |
+| `BollUI:LoadProfile(name)` | загружает его |
+| `BollUI:DeleteProfile(name)` | удаляет его |
+| `BollUI:GetProfiles()` | список профилей |
+| `BollUI:CreateFileProfileStorage(options)` | файловое хранилище |
+| `BollUI:SetProfileStorage(adapter)` | своё хранилище |
+| `BollUI:GetProfileStorageInfo()` | сведения о хранилище |
+| `BollUI:SavePersistentProfile(name)` | сохраняет в хранилище |
+| `BollUI:LoadPersistentProfile(name)` | загружает из хранилища |
+| `BollUI:DeletePersistentProfile(name)` | удаляет из хранилища |
+| `BollUI:ListPersistentProfiles()` | сохранённые профили |
+
+#### Диалоги и команды
+
+| Команда | Что делает |
+|---|---|
+| `Window:Confirm(options)` | окно подтверждения |
+| `Window:CreateConfirmDialog(section, options)` | подтверждение в секции |
+| `Window:RegisterCommand(name, callback, description)` | своя команда |
+| `Window:OpenCommandPalette()` | список команд |
+| `BollUI:CreateConfirmDialog(window, options)` | диалог для окна |
+
+#### Ключи
+
+| Команда | Что делает |
+|---|---|
+| `BollUI:CreateKeySystem(settings)` | показывает окно ключа, возвращает true/false |
+| `BollUI:MakeUserKey(userId, secret)` | личный ключ |
+
+#### События и диагностика
+
+| Команда | Что делает |
+|---|---|
+| `BollUI:On(event, callback)` | подписка, возвращает handle |
+| `BollUI:Off(handle)` | отписка |
+| `BollUI:SafeCall(source, callback, ...)` | вызов с записью ошибок |
+| `BollUI:LogError(source, message, metadata)` | записывает ошибку |
+| `BollUI:GetErrorLog(limit)` | журнал ошибок |
+| `BollUI:ClearErrorLog()` | очищает его |
+| `BollUI:GetDiagnostics()` | диагностика |
+| `BollUI:RunSelfTests()` | самопроверка |
+| `BollUI:GetRuntimeInfo()` | окружение |
+| `BollUI:GetCompatibilityReport()` | совместимость |
+| `BollUI:SetPerformanceOptions(options)` | настройки производительности |
+| `BollUI:GetPerformanceInfo()` | данные производительности |
+| `BollUI:Measure(label, callback, ...)` | замеряет время |
