@@ -2,7 +2,7 @@
     Boll UI v7.21
 ]]
 
-local BOLL_BUILD = "7.21-r6"
+local BOLL_BUILD = "7.21-r9"
 local previousBollUI
 pcall(function()
     local environment = _G
@@ -915,12 +915,10 @@ Tab.__index = Tab
 local Section = {}
 Section.__index = Section
 
--- Логотип Boll: пиксельный кристалл. Рисуется кадрами, загружать в Roblox ничего не нужно.
 local function potatoLogo(parent, position, size)
-    -- Boll crystal logo: transparent pixel-art, based on the updated purple B crystal.
-    -- Background pixels are omitted; only the crystal and its subtle pixel glow are drawn.
+
     local palette = {Color3.fromRGB(239, 226, 245), Color3.fromRGB(185, 134, 221), Color3.fromRGB(150, 75, 213), Color3.fromRGB(129, 44, 211), Color3.fromRGB(114, 27, 208), Color3.fromRGB(91, 22, 180), Color3.fromRGB(74, 19, 159), Color3.fromRGB(58, 17, 137)}
-    -- Each rectangle: x, y, width, palette index, glow opacity level.
+
     local rects = {
         {15, 3, 1, 6, 2},
         {16, 3, 1, 7, 2},
@@ -1895,18 +1893,25 @@ function BollUI:CreateWindow(options)
         end
     end
     local function syncGlow()
+        local angle = math.rad(root.Rotation)
+        local cosine, sine = math.cos(angle), math.sin(angle)
         for _, item in ipairs(corners) do
             local k = scale.Scale
             local dx = item.X * (root.Size.X.Offset / 2 - item.W / 2 + item.Pad) * k
             local dy = item.Y * (root.Size.Y.Offset / 2 - item.H / 2 + item.Pad) * k
-            item.Frame.Position = root.Position + UDim2.fromOffset(dx, dy)
-            item.Frame.Visible = root.Visible and root.Rotation == 0
+
+            local rx = dx * cosine - dy * sine
+            local ry = dx * sine + dy * cosine
+            item.Frame.Position = root.Position + UDim2.fromOffset(rx, ry)
+            item.Frame.Rotation = root.Rotation
+            item.Frame.Visible = root.Visible
             item.Scale.Scale = k
         end
         for _, glow in ipairs(glows) do
             glow.Frame.Position = root.Position
             glow.Frame.Size = root.Size
-            glow.Frame.Visible = root.Visible and root.Rotation == 0
+            glow.Frame.Rotation = root.Rotation
+            glow.Frame.Visible = root.Visible
             glow.Scale.Scale = scale.Scale
         end
     end
@@ -2031,6 +2036,7 @@ function BollUI:CreateWindow(options)
     end
     local close = headerButton("×", -42)
     local function hideWindow()
+        root:SetAttribute("BollWindowTransitionActive", true)
         tween(root, 0.18, {Size = UDim2.fromOffset(WIN_W - 30, WIN_H - 20)}, "Close")
         task.delay(0.2, function()
             if root.Parent then
@@ -2038,6 +2044,7 @@ function BollUI:CreateWindow(options)
                 root.Size = UDim2.fromOffset(WIN_W, WIN_H)
             end
             if self.ToggleButton then self.ToggleButton.Visible = true end
+            if root.Parent then root:SetAttribute("BollWindowTransitionActive", false) end
         end)
     end
     close.Activated:Connect(hideWindow)
@@ -2102,6 +2109,7 @@ function BollUI:CreateWindow(options)
             press, pressStart, pillStart, moved = input, input.Position, toggle.Position, false
         end
     end)
+    if self.FloatLocked == nil then self.FloatLocked = true end
     trackConnection(self, UserInputService.InputChanged:Connect(function(input)
         if not press or self.FloatLocked then return end
         if input == press or (press.UserInputType == Enum.UserInputType.MouseButton1
@@ -2120,105 +2128,49 @@ function BollUI:CreateWindow(options)
     toggle.Activated:Connect(function()
         if moved then moved = false return end
         root.Visible = true
+        root:SetAttribute("BollWindowTransitionActive", true)
         root.Size = UDim2.fromOffset(WIN_W - 30, WIN_H - 20)
         tween(root, 0.32, {Size = UDim2.fromOffset(WIN_W, WIN_H)}, "Open")
+        task.delay(0.35, function()
+            if root.Parent and root.Visible then
+                root:SetAttribute("BollWindowTransitionActive", false)
+            end
+        end)
         toggle.Visible = false
     end)
     self.ToggleButton = toggle
 
-    -- Injector-friendly dragging: track pointer movement through UserInputService,
-    -- estimate release velocity from recent samples, then coast on Heartbeat.
-    -- Position is written by only one owner at a time (drag, inertia, or animation).
     local dragging, dragTouch, dragStart, startPos
-    local lastDragPosition, lastDragClock, dragVelocity
-    local inertiaConnection
-    local RunService = game:GetService("RunService")
-
-    local function stopInertia()
-        if inertiaConnection then
-            inertiaConnection:Disconnect()
-            inertiaConnection = nil
-        end
-        dragVelocity = Vector2.zero
-    end
+    local menuDragLocked = true
 
     local function finishDrag()
         if not dragging then return end
         dragging = false
         dragTouch = nil
-
-        local velocity = dragVelocity or Vector2.zero
-        local speed = velocity.Magnitude
-        if speed < 45 then
-            stopInertia()
-            return
-        end
-
-        -- Keep a sensible cap for high polling-rate / executor input spikes.
-        if speed > 1900 then
-            velocity = velocity.Unit * 1900
-        end
-
-        stopInertia()
-        local coastVelocity = velocity
-        local coastAlive = true
-        inertiaConnection = RunService.Heartbeat:Connect(function(dt)
-            if not coastAlive then return end
-            if not root.Parent or not root.Visible or dt <= 0 then
-                coastAlive = false
-                stopInertia()
-                return
-            end
-            if root:GetAttribute("BollPositionTweenActive") then
-                coastAlive = false
-                stopInertia()
-                return
-            end
-
-            dt = math.min(dt, 1 / 20)
-            local decay = math.exp(-5.4 * dt)
-            coastVelocity *= decay
-
-            if coastVelocity.Magnitude < 28 then
-                coastAlive = false
-                stopInertia()
-                return
-            end
-
-            local position = root.Position
-            root.Position = UDim2.new(
-                position.X.Scale, position.X.Offset + coastVelocity.X * dt,
-                position.Y.Scale, position.Y.Offset + coastVelocity.Y * dt
-            )
-            clampRootToViewport(lastViewport)
-        end)
     end
 
     top.InputBegan:Connect(function(input)
+        if menuDragLocked then return end
         local inputType = input.UserInputType
         if inputType ~= Enum.UserInputType.MouseButton1
             and inputType ~= Enum.UserInputType.Touch then
             return
         end
-        if root:GetAttribute("BollPositionTweenActive") then return end
+        if root:GetAttribute("BollPositionTweenActive")
+            or root:GetAttribute("BollWindowTransitionActive") then return end
 
-        -- A fresh drag always takes ownership from an existing coast.
-        stopInertia()
         dragging = true
         dragTouch = input
         dragStart = input.Position
         startPos = root.Position
-        lastDragPosition = input.Position
-        lastDragClock = os.clock()
-        dragVelocity = Vector2.zero
     end)
 
     trackConnection(self, UserInputService.InputChanged:Connect(function(input)
         if not dragging then return end
-        if root:GetAttribute("BollPositionTweenActive") then
+        if root:GetAttribute("BollPositionTweenActive")
+            or root:GetAttribute("BollWindowTransitionActive") then
             dragging = false
             dragTouch = nil
-            stopInertia()
             return
         end
 
@@ -2237,16 +2189,6 @@ function BollUI:CreateWindow(options)
             startPos.X.Scale, startPos.X.Offset + delta.X,
             startPos.Y.Scale, startPos.Y.Offset + delta.Y
         )
-
-        local now = os.clock()
-        local elapsed = math.max(1 / 240, now - (lastDragClock or now))
-        local instantaneous = (pointerPosition - (lastDragPosition or pointerPosition)) / elapsed
-
-        -- Frame-rate independent smoothing keeps short drags responsive.
-        local alpha = 1 - math.exp(-18 * elapsed)
-        dragVelocity = (dragVelocity or Vector2.zero):Lerp(instantaneous, alpha)
-        lastDragPosition = pointerPosition
-        lastDragClock = now
 
         clampRootToViewport(lastViewport)
     end))
@@ -2272,6 +2214,12 @@ function BollUI:CreateWindow(options)
         ActiveTab = nil,
     }, Window)
     window.TitleLabel = title
+
+    window._setDragLocked = function(locked)
+        menuDragLocked = locked == true
+        if menuDragLocked then finishDrag() end
+        return true
+    end
     self.CurrentWindow = window
     window.SubtitleLabel = subtitle
     window.Topbar = top
@@ -3961,20 +3909,33 @@ end
 
 local function recolorTree(root, oldTheme, newTheme)
     if not root or not root.Parent then return end
+    local map = {}
+    for key, oldColor in pairs(oldTheme or {}) do
+        local newColor = newTheme[key]
+        if typeof(oldColor) == "Color3" and newColor and newColor ~= oldColor then
+            local hex = oldColor:ToHex()
+            if not map[hex] then map[hex] = newColor end
+        end
+    end
+    if not next(map) then return end
+    local back = {"BackgroundColor3", "BorderColor3"}
+    local text = {"BackgroundColor3", "BorderColor3", "TextColor3"}
+    local image = {"BackgroundColor3", "BorderColor3", "ImageColor3"}
+    local byClass = {
+        Frame = back, CanvasGroup = back, ViewportFrame = back,
+        TextLabel = text, TextButton = text,
+        TextBox = {"BackgroundColor3", "BorderColor3", "TextColor3", "PlaceholderColor3"},
+        ImageLabel = image, ImageButton = image,
+        ScrollingFrame = {"BackgroundColor3", "BorderColor3", "ScrollBarImageColor3"},
+        UIStroke = {"Color"},
+    }
     local function recolor(instance)
-
-        local candidates = {
-            "BackgroundColor3", "TextColor3", "ImageColor3", "BorderColor3",
-            "ScrollBarImageColor3", "PlaceholderColor3", "Color",
-        }
-        for _, property in ipairs(candidates) do
-            local success, current = pcall(function() return instance[property] end)
-            if success and typeof(current) == "Color3" then
-                local nextColor = paletteColor(current, oldTheme, newTheme)
-                if nextColor ~= current then
-                    pcall(function() instance[property] = nextColor end)
-                end
-            end
+        if instance.Name == "Px" then return end
+        local properties = byClass[instance.ClassName]
+        if not properties then return end
+        for _, property in ipairs(properties) do
+            local nextColor = map[instance[property]:ToHex()]
+            if nextColor then instance[property] = nextColor end
         end
     end
     recolor(root)
@@ -6431,8 +6392,6 @@ do
             refresh()
         end
 
-        -- Auto-clear only the unread dot every 40 seconds. Keep _history intact
-        -- so messages remain available when the user opens the bell tab later.
         task.spawn(function()
             while window.Gui and window.Gui.Parent do
                 task.wait(40)
@@ -6591,207 +6550,80 @@ do
 
         local root, gui = window.Root, window.Gui
         local scale, falling = 1, false
-        local fallOrigin
-        local enlargeCount = 0
-        local positionTween, rotationTween
-        local motionToken = 0
-
-        local function cancelMotion()
-            motionToken += 1
-            if positionTween then
-                pcall(function() positionTween:Cancel() end)
-                positionTween = nil
-            end
-            if rotationTween then
-                pcall(function() rotationTween:Cancel() end)
-                rotationTween = nil
-            end
-            root:SetAttribute("BollPositionTweenActive", false)
-            return motionToken
+        local home, opening = nil, 0
+        local function play(seconds, style, direction, goal)
+            local motion = TweenService:Create(root, TweenInfo.new(seconds, style, direction), goal)
+            motion:Play()
+            return motion
         end
-
-        local function tweenPosition(target, seconds, style, direction, token)
-            if token ~= motionToken or not root.Parent then return false end
-            if positionTween then
-                pcall(function() positionTween:Cancel() end)
-                positionTween = nil
-            end
-            root:SetAttribute("BollPositionTweenActive", true)
-            local tw = TweenService:Create(root,
-                TweenInfo.new(seconds, style or Enum.EasingStyle.Quad,
-                    direction or Enum.EasingDirection.Out),
-                {Position = target})
-            positionTween = tw
-            tw:Play()
-            local state = tw.Completed:Wait()
-            if positionTween == tw then positionTween = nil end
-            return token == motionToken and state == Enum.PlaybackState.Completed
-        end
-
-        local function tweenRotation(target, seconds, style, direction, token)
-            if token ~= motionToken or not root.Parent then return false end
-            if rotationTween then
-                pcall(function() rotationTween:Cancel() end)
-                rotationTween = nil
-            end
-            local tw = TweenService:Create(root,
-                TweenInfo.new(seconds, style or Enum.EasingStyle.Quad,
-                    direction or Enum.EasingDirection.Out),
-                {Rotation = target})
-            rotationTween = tw
-            tw:Play()
-            local state = tw.Completed:Wait()
-            if rotationTween == tw then rotationTween = nil end
-            return token == motionToken and state == Enum.PlaybackState.Completed
-        end
-
-        local function setMotionActive(active)
-            root:SetAttribute("BollPositionTweenActive", active)
-        end
-
-        local function availableDrop(position)
-            local viewport = gui.AbsoluteSize
-            local absolute = root.AbsolutePosition - gui.AbsolutePosition
-            local size = root.AbsoluteSize
-            local below = math.max(0, viewport.Y - (absolute.Y + size.Y) - 14)
-            local above = math.max(0, absolute.Y - 14)
-            -- Prefer a downward drop, but never let the menu leave the viewport.
-            if below >= 34 then
-                return math.min(92, below), 1
-            elseif above >= 34 then
-                return math.min(48, above), -1
-            end
-            return 0, 1
-        end
-
-        local function playSmallScaleMotion()
-            local token = cancelMotion()
-            local rest = root.Position
-            setMotionActive(true)
-            task.spawn(function()
-                local distance, sign = availableDrop(rest)
-                if distance <= 0 then
-                    setMotionActive(false)
-                    return
-                end
-                local nudge = math.min(10, distance * 0.22) * sign
-                if not tweenPosition(rest + UDim2.fromOffset(0, nudge), 0.18,
-                    Enum.EasingStyle.Sine, Enum.EasingDirection.Out, token) then
-                    return
-                end
-                tweenPosition(rest, 0.30, Enum.EasingStyle.Quint,
-                    Enum.EasingDirection.Out, token)
-                if token == motionToken then setMotionActive(false) end
-            end)
-        end
-
         local function unroll()
-            if falling or not root.Visible or not root.Parent then return end
-            local token = cancelMotion()
-            local rest = root.Position
-            setMotionActive(true)
-            -- A continuous two-part float: no off-screen start position and no stale
-            -- cached "home" coordinate, so opening after dragging stays where expected.
+            if scale ~= 1 or falling or not root.Visible then return end
+            opening += 1
+            local run = opening
+            home = home or root.Position
+            local rest = home
+            root:SetAttribute("BollPositionTweenActive", true)
+            root.Position = rest - UDim2.fromOffset(0, 600)
             task.spawn(function()
-                if not tweenPosition(rest + UDim2.fromOffset(0, -22), 0.42,
-                    Enum.EasingStyle.Quint, Enum.EasingDirection.Out, token) then
-                    return
+                local steps = {
+                    {0.6, Enum.EasingStyle.Quint, Enum.EasingDirection.Out, 0},
+                    {0.2, Enum.EasingStyle.Sine, Enum.EasingDirection.Out, -14},
+                    {0.22, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, 0},
+                    {0.14, Enum.EasingStyle.Sine, Enum.EasingDirection.Out, -5},
+                    {0.16, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, 0},
+                }
+                for _, step in ipairs(steps) do
+                    if run ~= opening then return end
+                    play(step[1], step[2], step[3], {Position = rest + UDim2.fromOffset(0, step[4])}).Completed:Wait()
                 end
-                tweenPosition(rest, 0.72, Enum.EasingStyle.Sine,
-                    Enum.EasingDirection.InOut, token)
-                if token == motionToken then setMotionActive(false) end
+                if run ~= opening then return end
+                root.Position = rest
+                home = nil
+                root:SetAttribute("BollPositionTweenActive", false)
             end)
         end
-
         root:GetPropertyChangedSignal("Visible"):Connect(function()
             if root.Visible then
                 unroll()
-            else
-                cancelMotion()
-                if fallOrigin and root.Parent then root.Position = fallOrigin end
-                fallOrigin = nil
-                root.Rotation = 0
-                falling = false
+            elseif home and not falling then
+                opening += 1
+                root.Position, home = home, nil
+                root:SetAttribute("BollPositionTweenActive", false)
             end
         end)
         if not window._bollSplash then task.defer(unroll) end
 
         local function snap()
-            if falling or not root.Visible or not root.Parent then return end
             falling = true
-            local token = cancelMotion()
+            opening += 1
+            if home then root.Position, home = home, nil end
             local rest = root.Position
-            fallOrigin = rest
-            setMotionActive(true)
-            local distance, sign = availableDrop(rest)
-            -- Near the lower edge, use a small upward bounce instead of dropping
-            -- outside the screen. The final position is always the exact start point.
-            if distance <= 0 then
-                distance, sign = math.min(24, math.max(0,
-                    (root.AbsolutePosition.Y - gui.AbsolutePosition.Y) - 14)), -1
-            end
+            local below = gui.AbsoluteSize.Y - (root.AbsolutePosition.Y - gui.AbsolutePosition.Y + root.AbsoluteSize.Y)
+            local fallBy = math.clamp(below - 12, 28, 210)
+            root:SetAttribute("BollPositionTweenActive", true)
             task.spawn(function()
-                local shake = math.min(5, distance * 0.08)
-                if shake > 0 then
-                    if not tweenPosition(rest + UDim2.fromOffset(shake, 0), 0.07,
-                        Enum.EasingStyle.Sine, Enum.EasingDirection.Out, token) then return end
-                    if not tweenPosition(rest - UDim2.fromOffset(shake, 0), 0.09,
-                        Enum.EasingStyle.Sine, Enum.EasingDirection.Out, token) then return end
+                for _, shift in ipairs({3, -4, 5, -6, 7}) do
+                    play(0.05, Enum.EasingStyle.Sine, Enum.EasingDirection.Out,
+                        {Position = rest + UDim2.fromOffset(shift, math.abs(shift))}).Completed:Wait()
                 end
-
-                if not tweenRotation(4 * sign, 0.16, Enum.EasingStyle.Quad,
-                    Enum.EasingDirection.Out, token) then return end
-                if not tweenPosition(rest + UDim2.fromOffset(0, distance * sign),
-                    0.62, Enum.EasingStyle.Quint, Enum.EasingDirection.In, token) then return end
-                if not tweenRotation(0, 0.22, Enum.EasingStyle.Sine,
-                    Enum.EasingDirection.Out, token) then return end
-
-                task.wait(0.12)
-                if token ~= motionToken then return end
-                if not tweenPosition(rest, 1.05, Enum.EasingStyle.Quint,
-                    Enum.EasingDirection.Out, token) then return end
+                play(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.In,
+                    {Rotation = 8, Position = rest + UDim2.fromOffset(0, fallBy)}).Completed:Wait()
+                play(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out,
+                    {Rotation = 4, Position = rest + UDim2.fromOffset(0, fallBy * 0.9)}).Completed:Wait()
+                play(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In,
+                    {Rotation = 6, Position = rest + UDim2.fromOffset(0, fallBy)}).Completed:Wait()
+                task.wait(0.25)
+                play(1.5, Enum.EasingStyle.Quint, Enum.EasingDirection.InOut,
+                    {Rotation = 0, Position = rest}).Completed:Wait()
                 falling = false
-                fallOrigin = nil
-                setMotionActive(false)
+                root:SetAttribute("BollPositionTweenActive", false)
             end)
         end
-
-        local scaleMotionRequest = 0
         window._onScale = function(value)
             local before = scale
             scale = value
-            scaleMotionRequest += 1
-            local request = scaleMotionRequest
-            if not root.Visible then return end
-            if falling then
-                -- Let the active fall finish and return to its own captured origin;
-                -- a scale change must not strand the window halfway through it.
-                if value < before then enlargeCount = 0 end
-                return
-            end
-
-            if value > before then
-                enlargeCount += 1
-                -- fitScale() schedules its viewport clamp with task.defer().
-                -- Run the decorative motion after that clamp so its origin is
-                -- the actual on-screen position, never a stale pre-scale point.
-                task.defer(function()
-                    if request ~= scaleMotionRequest or not root.Parent
-                        or not root.Visible then return end
-                    if enlargeCount >= 3 then
-                        enlargeCount = 0
-                        snap()
-                    else
-                        playSmallScaleMotion()
-                    end
-                end)
-            elseif value < before then
-                -- Shrinking must never replay the fall or restore an old position.
-                enlargeCount = 0
-                cancelMotion()
-                falling = false
-                root.Rotation = 0
-                setMotionActive(false)
+            if before <= 1 and value > 1 and root.Visible and not falling then
+                snap()
             end
         end
         return window
@@ -7141,4 +6973,99 @@ end
     end
 end)(exportedBollUI)
 
+do
+    local _createWindowWithLockAPI = exportedBollUI.CreateWindow
+
+    function exportedBollUI:CreateWindow(options)
+        local window = _createWindowWithLockAPI(self, options)
+        if not window then return window end
+
+        window._menuLockState = window._menuLockState or {
+
+            Locked = true,
+            Reason = "Menu is locked by default",
+            LockedAt = os.clock(),
+        }
+        if type(window._setDragLocked) == "function" then
+            window._setDragLocked(window._menuLockState.Locked)
+        end
+
+        local originalDestroy = window.Destroy
+
+        function window:IsLocked()
+            local state = self._menuLockState
+            return state ~= nil and state.Locked == true
+        end
+
+        function window:GetLockState()
+            local state = self._menuLockState or {}
+            return {
+                Locked = state.Locked == true,
+                Reason = state.Reason,
+                LockedAt = state.LockedAt,
+                Scope = "Window",
+                IncludesTabs = false,
+                IncludesMain = false,
+            }
+        end
+
+        function window:Lock(reason)
+            if self._destroyed or self._destroying then
+                return false, "Window has already been destroyed"
+            end
+            local state = self._menuLockState
+            if state.Locked then return true, "Already locked" end
+            state.Locked = true
+            state.Reason = reason ~= nil and tostring(reason) or "Locked through Boll UI Lock API"
+            state.LockedAt = os.clock()
+            self.Library.FloatLocked = true
+            if type(self._setDragLocked) == "function" then
+                self._setDragLocked(true)
+            end
+            return true
+        end
+
+        function window:Unlock()
+            local state = self._menuLockState
+            if not state then return false, "Lock state is unavailable" end
+            if not state.Locked then return true, "Already unlocked" end
+            state.Locked = false
+            self.Library.FloatLocked = false
+            state.Reason = nil
+            state.LockedAt = nil
+            if type(self._setDragLocked) == "function" then
+                self._setDragLocked(false)
+            end
+            return true
+        end
+
+        function window:LockMenu(reason)
+            return self:Lock(reason)
+        end
+
+        function window:UnlockMenu()
+            return self:Unlock()
+        end
+
+        function window:ForceDestroy(...)
+            return self:Destroy(...)
+        end
+
+        if type(window.RegisterCommand) == "function" then
+            pcall(function()
+                window:RegisterCommand("Lock Menu", function(reason)
+                    local ok, err = window:Lock(reason)
+                    if not ok then warn("[Boll UI] Lock Menu: " .. tostring(err)) end
+                end, "Keep this window in place")
+                window:RegisterCommand("Unlock Menu", function()
+                    window:Unlock()
+                end, "Unlock this window")
+            end)
+        end
+
+        return window
+    end
+end
+
 return exportedBollUI
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    
