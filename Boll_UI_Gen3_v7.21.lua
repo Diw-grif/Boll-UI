@@ -6470,6 +6470,7 @@ do
 
         local root, gui = window.Root, window.Gui
         local scale, falling, straining, home, drop = 1, false, false, nil, nil
+        local enlargeCount, hasBrokenRopes, retractStarted = 0, false, false
         -- Верёвки: пиксельные звенья как в Террарии + простая физика (метод Верле)
         local ropes = {}
         local LINK = 10                        -- длина одного звена в пикселях
@@ -6606,9 +6607,27 @@ do
                     -gui.AbsolutePosition.Y)
                 local bottom = corner_of(rope.Share)
                 local whole = visible and scale == 1 and not falling and bottom.Y - top.Y > 6
-                if visible and (rope.Broken or straining or whole) then
+                if visible and rope.Retracted then
+                    hide(rope)
+                elseif visible and rope.Retracting then
+                    local elapsed = os.clock() - rope.RetractStartedAt
+                    local alpha = math.clamp(elapsed / 2.8, 0, 1)
+                    local eased = alpha * alpha * (3 - 2 * alpha)
+                    for _, saved in ipairs(rope.RetractNodes) do
+                        local position = saved.From:Lerp(top, eased)
+                        saved.Node.p, saved.Node.old = position, position
+                    end
+                    rope.Bolt.Visible = true
+                    rope.Bolt.Position = UDim2.fromOffset(top.X, top.Y)
+                    draw(rope)
+                    if alpha >= 1 then
+                        rope.Retracting, rope.Retracted = false, true
+                        rope.Pieces, rope.RetractNodes = {}, nil
+                        hide(rope)
+                    end
+                elseif visible and (rope.Broken or straining or whole) then
                     if rope.Broken then
-                        rope.Pieces[2].Bottom = bottom
+                        if rope.Pieces[2] then rope.Pieces[2].Bottom = bottom end
                     else
                         hang(rope, top, bottom)
                     end
@@ -6618,7 +6637,9 @@ do
                     draw(rope)
                 else
                     hide(rope)
-                    rope.Pieces, rope.Broken = {}, false
+                    if not rope.Broken and not rope.Retracting and not rope.Retracted then
+                        rope.Pieces = {}
+                    end
                 end
             end
         end
@@ -6709,11 +6730,39 @@ do
                 unroll()
             end)
         end
+        local function beginRopeRetraction()
+            if retractStarted then return end
+            retractStarted = true
+            local startedAt = os.clock()
+            for _, rope in ipairs(ropes) do
+                if rope.Broken and not rope.Retracted and not rope.Retracting then
+                    local saved = {}
+                    for _, piece in ipairs(rope.Pieces) do
+                        for _, ropeNode in ipairs(piece.Nodes) do
+                            table.insert(saved, {Node = ropeNode, From = ropeNode.p})
+                        end
+                    end
+                    rope.RetractNodes = saved
+                    rope.RetractStartedAt = startedAt
+                    rope.Retracting = true
+                end
+            end
+        end
+
         window._onScale = function(value)
             local before = scale
             scale = value
-            if before <= 1 and value > 1 and root.Visible and not falling then
-                snap()
+
+            -- Разрыв разрешён только на втором увеличении масштаба за жизнь окна.
+            if value > before and root.Visible and not falling and not hasBrokenRopes then
+                enlargeCount = enlargeCount + 1
+                if enlargeCount >= 2 then
+                    hasBrokenRopes = true
+                    snap()
+                end
+            elseif before > value and value <= 1 and hasBrokenRopes and not falling then
+                beginRopeRetraction()
+                unroll()
             elseif before ~= 1 and value == 1 and not falling then
                 unroll()
             end
