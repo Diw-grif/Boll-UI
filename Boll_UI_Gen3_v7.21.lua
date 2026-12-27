@@ -2,7 +2,7 @@
     Boll UI v7.21
 ]]
 
-local BOLL_BUILD = "7.21-r10"
+local BOLL_BUILD = "7.21-r11"
 local previousBollUI
 pcall(function()
     local environment = _G
@@ -489,8 +489,16 @@ function BollUI:Notify(title, message, duration, options)
     }, self.Screen)
     table.insert(self._notifications, toast)
     self._history = self._history or {}
-    table.insert(self._history, tostring(title or "Boll UI") .. ": " .. tostring(message or ""))
+    local entry = {Text = tostring(title or "Boll UI") .. ": " .. tostring(message or "")}
+    table.insert(self._history, entry)
     if #self._history > 30 then table.remove(self._history, 1) end
+    task.delay(40, function()
+        local index = table.find(self._history or {}, entry)
+        if index then
+            table.remove(self._history, index)
+            if self._onExpire then self._onExpire() end
+        end
+    end)
     if self._onNotify then task.defer(self._onNotify) end
     corner(toast, 13)
     stroke(toast, options.Color or t.Accent, 0.18)
@@ -3962,9 +3970,32 @@ local function recolorTree(root, oldTheme, newTheme)
         end
     end
     recolor(root)
+    local started = os.clock()
     for _, descendant in ipairs(root:GetDescendants()) do
         recolor(descendant)
+        -- не больше ~3 мс за кадр, чтобы игра не замирала
+        if os.clock() - started > 0.003 then
+            task.wait()
+            started = os.clock()
+        end
     end
+end
+
+local function recolorLater(window, fallback, theme)
+    window._nextTheme = theme
+    if window._recoloring then return end
+    window._recoloring = true
+    task.spawn(function()
+        while window._nextTheme do
+            local target = window._nextTheme
+            window._nextTheme = nil
+            local screen = window.Library and window.Library.Screen
+            local ok, err = pcall(recolorTree, screen, window._appliedTheme or fallback, target)
+            if not ok then warn("[Boll UI] Theme: " .. tostring(err)) end
+            window._appliedTheme = target
+        end
+        window._recoloring = false
+    end)
 end
 
 local _originalSetTheme = BollUI.SetTheme
@@ -3981,8 +4012,7 @@ function BollUI:SetTheme(name)
         if not window or not window.Library or not window.Library.Screen or not window.Library.Screen.Parent then
             table.remove(windows, index)
         else
-            recolorTree(window.Library.Screen, window._appliedTheme or previous, nextTheme)
-            window._appliedTheme = nextTheme
+            recolorLater(window, previous, nextTheme)
             window.Theme = nextTheme
             for _, tab in pairs(window.Tabs or {}) do
                 tab.Theme = nextTheme
@@ -6398,7 +6428,7 @@ do
             end
             local items = library._history or {}
             for i = #items, 1, -1 do
-                local row = label(history.Frame, items[i], 12, t.Text)
+                local row = label(history.Frame, items[i].Text, 12, t.Text)
                 row.Name = "Entry"
                 row.TextWrapped = true
                 row.AutomaticSize = Enum.AutomaticSize.Y
@@ -6415,13 +6445,10 @@ do
             refresh()
         end
 
-        task.spawn(function()
-            while window.Gui and window.Gui.Parent do
-                task.wait(40)
-                if not window.Gui or not window.Gui.Parent then break end
-                badge.Visible = false
-            end
-        end)
+        library._onExpire = function()
+            if #(library._history or {}) == 0 then badge.Visible = false end
+            refresh()
+        end
 
         local selectTab = window.SelectTab
         function window:SelectTab(name)
@@ -6645,7 +6672,9 @@ do
         window._onScale = function(value)
             local before = scale
             scale = value
-            if before <= 1 and value > 1 and root.Visible and not falling then
+            local library = window.Library
+            if before <= 1 and value > 1 and root.Visible and not falling and not library._bollFell then
+                library._bollFell = true
                 snap()
             end
         end
