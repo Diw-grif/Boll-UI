@@ -2,7 +2,7 @@
     Boll UI v7.21
 ]]
 
-local BOLL_BUILD = "7.21-r12"
+local BOLL_BUILD = "7.21-r13"
 local previousBollUI
 pcall(function()
     local environment = _G
@@ -1947,9 +1947,12 @@ function BollUI:CreateWindow(options)
         return camera.ViewportSize
     end
 
+    local userMoved = false
     local function clampRootToViewport(viewport)
         viewport = viewport or currentViewport()
         if not viewport or not root.Parent then return end
+        -- пока камера не готова, размер экрана 1x1: меню уехало бы в угол
+        if viewport.X < 100 or viewport.Y < 100 then return end
         local absolute = root.AbsoluteSize
         local halfX, halfY = absolute.X * 0.5, absolute.Y * 0.5
         local minX, maxX = halfX + responsivePadding, viewport.X - halfX - responsivePadding
@@ -1973,7 +1976,7 @@ function BollUI:CreateWindow(options)
     local userScale = 1
     local function fitScale()
         local viewport = currentViewport()
-        if not viewport then return end
+        if not viewport or viewport.X < 100 or viewport.Y < 100 then return end
         lastViewport = viewport
         if responsiveEnabled then
             local availableX = math.max(1, viewport.X - responsivePadding * 2)
@@ -1984,7 +1987,12 @@ function BollUI:CreateWindow(options)
             scale.Scale = math.clamp(tonumber(options.Scale) or 1, 0.25, 2)
         end
         task.defer(function()
-            if root.Parent then clampRootToViewport(viewport) end
+            if not root.Parent or root:GetAttribute("BollPositionTweenActive") then return end
+            if userMoved then
+                clampRootToViewport(viewport)
+            else
+                root.Position = UDim2.fromScale(0.5, 0.5)
+            end
         end)
     end
     fitScale()
@@ -2125,7 +2133,7 @@ function BollUI:CreateWindow(options)
             press, pressStart, pillStart, moved = input, input.Position, toggle.Position, false
         end
     end)
-    if self.FloatLocked == nil then self.FloatLocked = true end
+    if self.FloatLocked == nil then self.FloatLocked = false end
     trackConnection(self, UserInputService.InputChanged:Connect(function(input)
         if not press or self.FloatLocked then return end
         if input == press or (press.UserInputType == Enum.UserInputType.MouseButton1
@@ -2157,7 +2165,7 @@ function BollUI:CreateWindow(options)
     self.ToggleButton = toggle
 
     local dragging, dragTouch, dragStart, startPos
-    local menuDragLocked = true
+    local menuDragLocked = false
 
     local function finishDrag()
         if not dragging then return end
@@ -2199,6 +2207,7 @@ function BollUI:CreateWindow(options)
 
         if not (isTouchMove or isMouseMove) then return end
 
+        userMoved = true
         local pointerPosition = input.Position
         local delta = pointerPosition - dragStart
         root.Position = UDim2.new(
@@ -2272,6 +2281,7 @@ function BollUI:CreateWindow(options)
     function window:Center()
         local viewport = currentViewport()
         if not viewport then return false end
+        userMoved = false
         root.Position = UDim2.fromScale(0.5, 0.5)
         task.defer(function()
             if root.Parent then clampRootToViewport(viewport) end
@@ -6517,6 +6527,13 @@ do
             end
         end
 
+        window._lockToggle = settings:CreateSection("Menu position", "Full"):CreateToggle({
+            Name = "Lock menu", Default = false,
+            Callback = function(value)
+                if value then window:Lock() else window:Unlock() end
+            end,
+        })
+
         local history = inbox:CreateSection("History", "Full")
         local function refresh()
             if not history.Frame.Parent then return end
@@ -6651,7 +6668,7 @@ do
     local RU = {Main = "Главная", Credits = "Авторы", Search = "Поиск", Settings = "Настройки",
         Notifications = "Уведомления", ["Player Overview"] = "Игроки", Welcome = "Добро пожаловать",
         ["Players in this server"] = "Игроки на сервере", Developers = "Разработчики",
-        ["Boll UI contributor"] = "Участник Boll UI", ["Menu size"] = "Размер меню", ["Size %"] = "Размер %",
+        ["Boll UI contributor"] = "Участник Boll UI", ["Menu size"] = "Размер меню", ["Menu position"] = "Положение меню", ["Lock menu"] = "Закрепить меню", ["Size %"] = "Размер %",
         History = "История", Clear = "Очистить", Results = "Результаты", ["Search..."] = "Поиск...",
         ["Search all functions..."] = "Поиск по функциям...",
         ["Welcome to Boll UI. Add your own sections to Main, or create additional tabs for your project settings."] =
@@ -7131,9 +7148,7 @@ do
 
         window._menuLockState = window._menuLockState or {
 
-            Locked = true,
-            Reason = "Menu is locked by default",
-            LockedAt = os.clock(),
+            Locked = false,
         }
         if type(window._setDragLocked) == "function" then
             window._setDragLocked(window._menuLockState.Locked)
@@ -7168,6 +7183,7 @@ do
             state.Reason = reason ~= nil and tostring(reason) or "Locked through Boll UI Lock API"
             state.LockedAt = os.clock()
             self.Library.FloatLocked = true
+            if self._lockToggle then self._lockToggle:Set(true) end
             if type(self._setDragLocked) == "function" then
                 self._setDragLocked(true)
             end
@@ -7180,6 +7196,7 @@ do
             if not state.Locked then return true, "Already unlocked" end
             state.Locked = false
             self.Library.FloatLocked = false
+            if self._lockToggle then self._lockToggle:Set(false) end
             state.Reason = nil
             state.LockedAt = nil
             if type(self._setDragLocked) == "function" then

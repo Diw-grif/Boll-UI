@@ -533,6 +533,9 @@ function Window:Fit()
     local camera = workspace.CurrentCamera
     if not camera then return end
     local view = camera.ViewportSize
+    -- пока камера не готова, размер экрана 1x1
+    if view.X < 100 or view.Y < 100 then return end
+    if not self.Moved then self.Root.Position = UDim2.fromScale(0.5, 0.5) end
     local fit = math.min((view.X - 32) / WIN_W, (view.Y - 32) / WIN_H)
     self.Scale.Scale = math.clamp(fit, 0.35, 1) * self.UserScale
 end
@@ -542,9 +545,20 @@ function Window:SetScale(value)
     self:Fit()
 end
 
-function Window:Center() self.Root.Position = UDim2.fromScale(0.5, 0.5) end
-function Window:Lock() self.Locked = true end
-function Window:Unlock() self.Locked = false end
+function Window:Center()
+    self.Moved = false
+    self.Root.Position = UDim2.fromScale(0.5, 0.5)
+end
+function Window:Lock()
+    self.Locked = true
+    if self._lockToggle then self._lockToggle:Set(true) end
+end
+
+function Window:Unlock()
+    self.Locked = false
+    if self._lockToggle then self._lockToggle:Set(false) end
+end
+
 function Window:IsLocked() return self.Locked end
 
 function Window:SetHotkey(key)
@@ -578,6 +592,17 @@ local function dragger(window, handle, target, onTap)
         local delta = input.Position - start
         if delta.Magnitude > 6 then moved = true end
         if moved then
+            if target == window.Root then window.Moved = true end
+            -- не даём утащить меню за край экрана
+            local camera = workspace.CurrentCamera
+            if camera then
+                local view = camera.ViewportSize
+                local x = origin.X.Scale * view.X + origin.X.Offset + delta.X
+                local y = origin.Y.Scale * view.Y + origin.Y.Offset + delta.Y
+                delta = Vector2.new(
+                    math.clamp(x, 40, math.max(40, view.X - 40)) - origin.X.Scale * view.X - origin.X.Offset,
+                    math.clamp(y, 30, math.max(30, view.Y - 30)) - origin.Y.Scale * view.Y - origin.Y.Offset)
+            end
             target.Position = UDim2.new(origin.X.Scale, origin.X.Offset + delta.X,
                 origin.Y.Scale, origin.Y.Offset + delta.Y)
         end
@@ -595,7 +620,7 @@ end
 
 local function buildWindow(options)
     local window = setmetatable({ Tabs = {}, _connections = {}, UserScale = 1,
-        Locked = true, Hotkey = Enum.KeyCode.RightControl }, Window)
+        Locked = false, Hotkey = Enum.KeyCode.RightControl }, Window)
 
     local gui = make("ScreenGui", { Name = "Boll_UI", ResetOnSpawn = false, DisplayOrder = 50,
         ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, guiParent())
@@ -768,6 +793,12 @@ function BollUI:CreateWindow(options)
     settingsTab:CreateSection("Размер меню", "Full"):CreateStepper({
         Name = "Размер %", Min = 70, Max = 140, Step = 10, Default = 100,
         Callback = function(value) window:SetScale(value / 100) end,
+    })
+    window._lockToggle = settingsTab:CreateSection("Положение меню", "Full"):CreateToggle({
+        Name = "Закрепить меню", Default = false,
+        Callback = function(value)
+            if value then window:Lock() else window:Unlock() end
+        end,
     })
     return window
 end
