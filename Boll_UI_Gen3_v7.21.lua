@@ -3004,8 +3004,10 @@ function Section:CreateToggle(options)
     local api = {}
     local function set(nextValue, fire)
         value = nextValue == true
-        tween(track, 0.15, {BackgroundColor3 = value and self.Theme.Accent or self.Theme.Panel2}, "Toggle")
-        tween(knob, 0.15, {Position = value and UDim2.new(1, -23, 0.5, -10) or UDim2.fromOffset(3, 3)}, "Toggle")
+        -- Smooth Rayfield-style toggle transition: use a slightly longer,
+        -- eased tween so the knob glides instead of snapping between states.
+        tween(track, 0.24, {BackgroundColor3 = value and self.Theme.Accent or self.Theme.Panel2}, "Toggle")
+        tween(knob, 0.24, {Position = value and UDim2.new(1, -23, 0.5, -10) or UDim2.fromOffset(3, 3)}, "Toggle")
         if fire and options.Callback then task.spawn(options.Callback, value) end
     end
     track.Activated:Connect(function() set(not value, true) end)
