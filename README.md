@@ -649,3 +649,200 @@ if not Window then return end
 | `BollUI:SetPerformanceOptions(options)` | настройки производительности |
 | `BollUI:GetPerformanceInfo()` | данные производительности |
 | `BollUI:Measure(label, callback, ...)` | замеряет время |
+---
+
+## 🖼️ Аватарки в выборе игрока — `AllowAvatars`
+
+Команда разрешает выпадающему списку (`CreateDropdown`) показывать аватарку рядом с каждым ником. Пока команда не вызвана, список выглядит и работает как обычно.
+
+> Нужен файл `Boll_UI_Gen3_v7.21_avatars.lua` (сборка `7.21-r12`).
+
+### Включить и выключить
+
+```lua
+dropdown:AllowAvatars()       -- включить
+dropdown:AllowAvatars(false)  -- выключить
+```
+
+Можно включить сразу при создании:
+
+```lua
+local dropdown = section:CreateDropdown({
+    Name = "Игрок",
+    Options = {"ник1", "ник2"},
+    Avatars = true,
+})
+```
+
+### Полный пример: список игроков сервера
+
+`section` — это твоя секция, созданная через `tab:CreateSection(...)`.
+
+```lua
+local Players = game:GetService("Players")
+
+local function getNicks(leaving)
+    local nicks = {}
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= Players.LocalPlayer and player ~= leaving then
+            table.insert(nicks, player.Name)
+        end
+    end
+    table.sort(nicks)
+    return nicks
+end
+
+local selectedNick = nil
+
+local picker = section:CreateDropdown({
+    Name = "Игрок",
+    Options = getNicks(),
+    Default = "не выбран",
+    Callback = function(nick)
+        selectedNick = nick
+        print("Выбран игрок:", nick)
+    end,
+})
+
+picker:AllowAvatars()
+
+-- обновляем список, когда кто-то заходит или выходит
+Players.PlayerAdded:Connect(function()
+    picker:Refresh(getNicks())
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+    if selectedNick == player.Name then
+        selectedNick = nil
+        picker:Set("не выбран")
+    end
+    picker:Refresh(getNicks(player))
+end)
+```
+
+### Как определяется аватарка
+
+| Что лежит в `Options` | Результат |
+|---|---|
+| Ник (`player.Name`) | Аватарка игрока |
+| Отображаемое имя (`DisplayName`) | Аватарка, если такое имя на сервере только у одного |
+| Строка вида `Имя (@ник)` | Аватарка по нику |
+| Обычный текст (например, `Все`) | Кружок с первой буквой |
+
+Надёжнее всего класть в список ники: они не повторяются.
+
+### Своя логика поиска
+
+Если в списке свои подписи, подскажи библиотеке `UserId`:
+
+```lua
+dropdown:AllowAvatars(true, {
+    GetUserId = function(item)
+        local ids = { ["Мой друг"] = 1 } -- подпись = UserId
+        return ids[item]
+    end,
+})
+```
+
+Если функция вернула `nil`, сработает обычный поиск по нику.
+
+### Важно
+
+- `AllowAvatars` есть только у `CreateDropdown` (у `CreateMultiDropdown` её нет).
+- Новый состав списка передавай через `dropdown:Refresh(список)`.
+- Выбранный игрок показывается аватаркой слева от кнопки списка.
+# Boll UI Gen 2 — v0.90
+
+Минималистичное меню для Roblox: одна тема (Terra), вкладки, настройки и кей-система.
+
+## 1. Запуск
+
+```lua
+local BollUI = loadstring(game:HttpGet("ТВОЯ_ССЫЛКА/BollUI_Gen2_v0.90.lua"))()
+BollUI:Ignite()
+
+local window = BollUI:CreateWindow({ Name = "Мой хаб" })
+local tab = window:CreateTab("Бой", "terminal")
+local section = tab:CreateSection("Основное")
+
+section:CreateButton({ Name = "Привет", Callback = function()
+    BollUI:Notify("Мой хаб", "Работает!")
+end })
+```
+
+Замени `ТВОЯ_ССЫЛКА` на адрес, где лежит файл.
+
+## 2. Вкладки и секции
+
+- Вкладка `Main` создаётся сама: `window:GetTab("Main")`.
+- Настройки открываются шестерёнкой в шапке. Добавить туда своё: `window:GetTab("Settings"):CreateSection("Имя", "Full")`.
+- Секции встают в две колонки. Сторону можно задать: `"Left"`, `"Right"` или `"Full"`.
+- Значки: `dashboard`, `terminal`, `eye`, `robot`, `coins`, `gear`, `search`, `chevron` или ID картинки строкой.
+
+## 3. Элементы
+
+```lua
+section:CreateToggle({ Name = "Вкл", Default = false, Callback = function(on) end })
+section:CreateSlider({ Name = "Скорость", Min = 16, Max = 100, Default = 16, Callback = function(v) end })
+section:CreateStepper({ Name = "Шаг", Min = 0, Max = 10, Step = 1, Callback = function(v) end })
+section:CreateDropdown({ Name = "Режим", Options = {"А", "Б"}, Callback = function(v) end })
+section:CreateMultiDropdown({ Name = "Список", Options = {"А", "Б"}, Callback = function(list) end })
+section:CreateTextbox({ Name = "Текст", Placeholder = "...", Callback = function(text) end })
+section:CreateKeybind({ Name = "Клавиша", Default = Enum.KeyCode.F, Callback = function(key) end })
+section:CreateLabel({ Text = "Надпись" })
+section:CreateParagraph({ Content = "Длинный текст" })
+section:CreateDivider()
+```
+
+### Выбор игрока с аватарками
+
+```lua
+local nicks = {}
+for _, player in ipairs(game:GetService("Players"):GetPlayers()) do
+    table.insert(nicks, player.Name)
+end
+
+local picker = section:CreateDropdown({ Name = "Игрок", Options = nicks, Callback = print })
+picker:AllowAvatars()       -- включить
+-- picker:AllowAvatars(false) -- выключить
+```
+
+Обновить список: `picker:Refresh(новыйСписок)`.
+
+## 4. Кей-система
+
+```lua
+local window = BollUI:CreateWindow({
+    Name = "Мой хаб",
+    KeySystem = true,
+    KeySettings = {
+        Key = {"мой-ключ"},
+        KeyLink = "https://example.com/key", -- где взять ключ
+        SaveKey = true,
+        MaxAttempts = 5,
+    },
+})
+if not window then return end -- ключ не принят
+```
+
+Личные ключи по игроку: вместо `Key` укажи `Secret = "секрет"`, а ключ выдавай через `BollUI:MakeUserKey(userId, "секрет")`. Ещё есть `UserKeys = { [userId] = "ключ" }` и своя проверка `Validate = function(key, player) return true end`.
+
+Проверка ключа идёт на стороне игрока, поэтому опытный человек может её обойти.
+
+## 5. Окно
+
+| Команда | Что делает |
+|---|---|
+| `window:Unlock()` / `window:Lock()` | разрешить или запретить перетаскивание |
+| `window:SetScale(1.2)` | размер меню (0.7–1.4) |
+| `window:Center()` | вернуть в центр |
+| `window:SetHotkey(Enum.KeyCode.RightShift)` | клавиша показа (сначала `RightControl`) |
+| `window:SelectTab("Бой")` | открыть вкладку |
+| `window:RemoveTab("Бой")` | удалить вкладку |
+| `window:Destroy()` | закрыть меню совсем |
+
+Крестик только прячет меню. Вернуть его можно кнопкой `Boll`.
+
+## Чего нет по сравнению с Boll UI
+
+Других тем, заставки, вкладок Credits, Search и уведомлений, профилей и конфигов, премиум-замков, частиц, радуги, пасхалки, выбора цвета и списка наблюдения за игроками. Скрипт, который вызывает такие функции, нужно поправить.
