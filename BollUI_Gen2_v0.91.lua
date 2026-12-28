@@ -1264,6 +1264,136 @@ function BollUI:Ignite()
     return self
 end
 
+---------------------------------------------------------------- Custom Search
+
+do
+    local ui = {}
+    function ui.tab(window, name, icon)
+        return window:CreateTab(name, icon)
+    end
+    function ui.input(section, placeholder)
+        local input = make("TextBox", textProps({ ClearTextOnFocus = false,
+            PlaceholderText = placeholder, PlaceholderColor3 = T.Muted,
+            BackgroundColor3 = T.Panel2, Size = UDim2.new(1, 0, 0, 32) }, ""), section.Frame)
+        corner(input)
+        border(input)
+        return input
+    end
+    function ui.button(section, text, order)
+        local item = button(section.Frame, text, 32, T.Panel2)
+        item.LayoutOrder = order
+        return item
+    end
+    function ui.notify(_, title, text)
+        BollUI:Notify(title, text, 4)
+    end
+
+    local HttpService = game:GetService("HttpService")
+
+    local function scriptBlox(query, max)
+        local url = "https://scriptblox.com/api/script/search?q=" .. HttpService:UrlEncode(query)
+            .. "&max=" .. tostring(math.clamp(math.floor(max), 1, 20))
+        local data = HttpService:JSONDecode(game:HttpGet(url))
+        if not (data.result and data.result.scripts) then error(data.message or "bad response") end
+        local found = {}
+        for _, item in ipairs(data.result.scripts) do
+            table.insert(found, {
+                Title = item.title, Description = item.game and item.game.name,
+                Script = item.script, Key = item.key, Verified = item.verified, Raw = item,
+            })
+        end
+        return found
+    end
+
+    local function createCustomSearch(window, options)
+        options = options or {}
+        local name = options.Name or "Custom Search"
+        local existing = window.Tabs[name]
+        if existing then
+            assert(existing.CustomSearch, "Boll UI: вкладка '" .. name .. "' уже занята")
+            return existing.CustomSearch
+        end
+        local provider = options.Search
+        if not provider then
+            assert(options.Provider == "ScriptBlox", "Boll UI: укажите Search = function(query) или Provider = \"ScriptBlox\"")
+            provider = function(query) return scriptBlox(query, options.Max or 20) end
+        end
+
+        local tab = ui.tab(window, name, options.Icon or "search")
+        tab.IsCustomSearch = true
+        local section = tab:CreateSection(options.Title or name, "Full")
+        local input = ui.input(section, options.Placeholder or "Search...")
+        input.LayoutOrder = 1
+        local go = ui.button(section, options.ButtonText or "Найти", 2)
+        local status = ui.button(section, "Введите запрос", 3)
+        status.AutoButtonColor = false
+
+        local rows, run = {}, 0
+        local function clear()
+            run += 1
+            for _, row in ipairs(rows) do row:Destroy() end
+            table.clear(rows)
+            status.Text = "Введите запрос"
+        end
+
+        local function select(item)
+            if options.OnSelect then
+                task.spawn(options.OnSelect, item)
+            elseif item.Script and type(setclipboard) == "function" then
+                setclipboard(item.Script)
+                ui.notify(window, name, "Скрипт скопирован")
+            else
+                ui.notify(window, name, item.Description or item.Title)
+            end
+        end
+
+        local function search(query)
+            query = string.match(tostring(query or input.Text), "^%s*(.-)%s*$")
+            clear()
+            if query == "" then return end
+            local current = run
+            status.Text = "Ищу..."
+            task.spawn(function()
+                local ok, found = pcall(provider, query)
+                if current ~= run or not status.Parent then return end
+                if not ok or type(found) ~= "table" then
+                    warn("[Boll UI] Custom Search:", found)
+                    status.Text = "Ошибка поиска"
+                    return
+                end
+                for index, item in ipairs(found) do
+                    if index > (options.Max or 20) then break end
+                    if type(item) == "string" then item = {Title = item} end
+                    local text = tostring(item.Title or "Без названия")
+                    if item.Description then text = text .. "  ·  " .. tostring(item.Description) end
+                    local row = ui.button(section, text, 3 + index)
+                    row.TextTruncate = Enum.TextTruncate.AtEnd
+                    row.Activated:Connect(function() select(item) end)
+                    table.insert(rows, row)
+                end
+                status.Text = #rows == 0 and "Ничего не найдено" or ("Найдено: " .. #rows)
+            end)
+        end
+
+        go.Activated:Connect(function() search() end)
+        input.FocusLost:Connect(function(enter) if enter then search() end end)
+
+        local handle = {Tab = tab}
+        function handle:Search(query)
+            if query ~= nil then input.Text = tostring(query) end
+            search()
+        end
+        function handle:Clear()
+            input.Text = ""
+            clear()
+        end
+        tab.CustomSearch = handle
+        return handle
+    end
+
+    Window.CreateCustomSearch = createCustomSearch
+end
+
 function BollUI:CreateWindow(options)
     assert(self._ignited, "Boll UI: сначала вызовите BollUI:Ignite()")
     options = options or {}
