@@ -1377,3 +1377,53 @@ if not window then return end
 - [How to highlight parts, models, players](https://devforum.roblox.com/t/how-to-highlight-parts-models-players-more/2310607) — туториал по подсветке, неофициальный
 
 Страницы Roblox и Luau на английском.
+## Custom Search
+
+Отдельная вкладка поиска по своему API (Gen 2 и Gen 3).
+Встроенный Search ищет функции и вкладки, а Custom Search показывает результаты из вашего источника.
+
+### ScriptBlox
+
+```lua
+Window:CreateCustomSearch({
+    Name = "Custom Search",
+    Provider = "ScriptBlox",
+    Max = 20,
+})
+```
+
+Нажатие на результат копирует скрипт в буфер обмена. Автоматически он не запускается.
+
+### Свой API
+
+```lua
+local Search = Window:CreateCustomSearch({
+    Name = "My Search",
+    Placeholder = "Поиск...",
+    Search = function(query)
+        -- здесь запрос к вашему API, верните список
+        return {
+            { Title = "Результат: " .. query, Description = "Пример" },
+        }
+    end,
+    OnSelect = function(item)
+        print(item.Title)
+    end,
+})
+
+Search:Search("admin")
+Search:Clear()
+```
+
+### Параметры
+
+| Параметр | Описание |
+|---|---|
+| `Name` | Название вкладки |
+| `Icon` | Иконка вкладки |
+| `Placeholder` | Текст в поле ввода |
+| `ButtonText` | Текст кнопки поиска |
+| `Provider` | `"ScriptBlox"` |
+| `Search` | Ваша функция `query -> список` |
+| `OnSelect` | Вызывается при нажатии на результат |
+| `Max` | Лимит результатов (ScriptBlox: до 20) |
