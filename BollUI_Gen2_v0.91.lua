@@ -1,5 +1,5 @@
 --[[
-    Boll UI Gen 2 v0.90
+    Boll UI Gen 2 v0.91
 ]]
 
 local Players = game:GetService("Players")
@@ -7,7 +7,7 @@ local UserInputService = game:GetService("UserInputService")
 local CoreGui = game:GetService("CoreGui")
 local TweenService = game:GetService("TweenService")
 
-local BollUI = { Version = "0.90" }
+local BollUI = { Version = "0.91" }
 BollUI._windows = {}
 
 local rgb = Color3.fromRGB
