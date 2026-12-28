@@ -6625,6 +6625,12 @@ do
             PaddingLeft = UDim.new(0, 2), PaddingRight = UDim.new(0, 4),
         }, creditsList)
 
+        local contributorRoles = {
+            Kokofanto337 = "Fixed bugs",
+            kokofanto339 = "Created the visual design and themes",
+            hojshreka = "Created the core functionality",
+        }
+
         for index, userName in ipairs(CREDIT_NAMES) do
             local card = make("Frame", {
                 Name = "ContributorCard", BackgroundColor3 = t.Panel2, BorderSizePixel = 0,
@@ -6643,7 +6649,7 @@ do
             nameLabel.Position = UDim2.fromOffset(64, 7)
             nameLabel.Size = UDim2.new(1, -74, 0, 20)
             nameLabel.ZIndex = 84
-            local roleLabel = label(card, "Boll UI contributor", 10, t.Muted)
+            local roleLabel = label(card, contributorRoles[userName] or "Boll UI contributor", 10, t.Muted)
             roleLabel.Position = UDim2.fromOffset(64, 29)
             roleLabel.Size = UDim2.new(1, -74, 0, 17)
             roleLabel.ZIndex = 84
@@ -6830,7 +6836,11 @@ do
     local RU = {Main = "Главная", Credits = "Авторы", Search = "Поиск", Settings = "Настройки",
         Notifications = "Уведомления", ["Player Overview"] = "Игроки", Welcome = "Добро пожаловать",
         ["Players in this server"] = "Игроки на сервере", Developers = "Разработчики",
-        ["Boll UI contributor"] = "Участник Boll UI", ["Menu size"] = "Размер меню", ["Menu position"] = "Положение меню", ["Lock menu"] = "Закрепить меню", ["Size %"] = "Размер %",
+        ["Boll UI contributor"] = "Участник Boll UI",
+        ["Fixed bugs"] = "Исправлял ошибки",
+        ["Created the visual design and themes"] = "Создал внешний вид и темы",
+        ["Created the core functionality"] = "Создал основной функционал",
+        ["Menu size"] = "Размер меню", ["Menu position"] = "Положение меню", ["Lock menu"] = "Закрепить меню", ["Size %"] = "Размер %",
         History = "История", Clear = "Очистить", Results = "Результаты", ["Search..."] = "Поиск...",
         ["Search all functions..."] = "Поиск по функциям...",
         ["Welcome to Boll UI. Add your own sections to Main, or create additional tabs for your project settings."] =
