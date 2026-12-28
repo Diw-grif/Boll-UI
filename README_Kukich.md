@@ -267,6 +267,23 @@ The icon is picked from the tab name and content, or set as the second argument 
 | `star` | bonus, extra |
 | `masks` | emotes, animations, dances |
 | `sword` | combat, weapons |
+| `filter` | filters |
+| `shield` | protection, anti |
+| `home` | house, base |
+| `player` | player, character |
+| `teleport` | teleport |
+| `world` | world, server |
+| `heart` | health, favorites |
+| `bolt` | speed, movement |
+| `fire` | troll, fling |
+| `car` | vehicles |
+| `key` | keys |
+| `folder` | files |
+| `flag` | quests |
+| `gift` | rewards |
+| `music` | music, sound |
+| `info` | information |
+| `trophy` | wins, rank |
 
 #### Tab groups
 
@@ -317,6 +334,17 @@ if not Window then return end
 | `Theme` | key window theme |
 
 Checks inside a script can be bypassed by anyone who edits it.
+
+#### Removing tabs
+
+```lua
+Window:RemoveMain()                        -- removes Main
+Window:RemoveTabs({ "Main", "Search" })    -- removes several tabs by name
+
+BollUI:Swallow("YOUR_SCRIPT_LINK", { "Main", "Combat" })  -- remove tabs while porting
+```
+
+Letter case does not matter. `Settings` and `Notifications` stay. In `Swallow` the tabs are removed after the script has run, so features that are on by default still start.
 
 #### Swallow: scripts for other UI libraries (new in 7.22)
 
@@ -1178,6 +1206,23 @@ Window:SetPremium({ Unlocked = true })
 | `star` | бонусы, дополнительно |
 | `masks` | эмоции, анимации, танцы |
 | `sword` | бой, оружие |
+| `filter` | фильтры |
+| `shield` | защита, анти |
+| `home` | дом, база |
+| `player` | игрок, персонаж |
+| `teleport` | телепорт |
+| `world` | мир, сервер |
+| `heart` | здоровье, избранное |
+| `bolt` | скорость, движение |
+| `fire` | троллинг |
+| `car` | транспорт |
+| `key` | ключи |
+| `folder` | файлы |
+| `flag` | квесты |
+| `gift` | награды |
+| `music` | музыка, звук |
+| `info` | информация |
+| `trophy` | победы, рейтинг |
 
 #### Объединение вкладок
 
@@ -1228,6 +1273,17 @@ if not Window then return end
 | `Theme` | тема окна ключа |
 
 Проверку внутри скрипта может обойти тот, кто умеет его менять.
+
+#### Удаление вкладок
+
+```lua
+Window:RemoveMain()                        -- убирает Main
+Window:RemoveTabs({ "Main", "Search" })    -- убирает несколько вкладок по названиям
+
+BollUI:Swallow("ССЫЛКА_НА_ТВОЙ_СКРИПТ", { "Main", "Combat" })  -- убрать вкладки при переносе
+```
+
+Регистр букв не важен. `Settings` и `Notifications` остаются. В `Swallow` вкладки удаляются после запуска скрипта, поэтому функции, включённые по умолчанию, всё равно сработают.
 
 #### Swallow: скрипты на других UI-библиотеках (новое в 7.22)
 
