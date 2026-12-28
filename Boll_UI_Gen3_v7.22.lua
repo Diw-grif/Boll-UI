@@ -1263,31 +1263,6 @@ local function headshot(userId)
     return "rbxthumb://type=AvatarHeadShot&id=" .. tostring(userId) .. "&w=150&h=150"
 end
 
-local function buildCredits(window, t)
-    local tab = window:CreateTab("Credits", "coins")
-    local section = tab:CreateSection("Developers", "Full")
-    for _, userName in ipairs(CREDIT_NAMES) do
-        local card = make("Frame", {Name = "CreditCard", BackgroundColor3 = t.Panel2,
-            BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 62)}, section.Frame)
-        corner(card, 10)
-        stroke(card, t.Stroke, 0.3)
-        local avatar = make("ImageLabel", {BackgroundColor3 = t.Panel, BorderSizePixel = 0,
-            Position = UDim2.fromOffset(8, 7), Size = UDim2.fromOffset(48, 48), Image = ""}, card)
-        corner(avatar, 24)
-        stroke(avatar, t.Accent, 0.1)
-        local nameLabel = label(card, userName, 14, t.Text, Enum.Font.GothamMedium)
-        nameLabel.Position = UDim2.fromOffset(68, 11)
-        nameLabel.Size = UDim2.new(1, -80, 0, 20)
-        local status = label(card, "Boll UI contributor", 11, t.Muted)
-        status.Position = UDim2.fromOffset(68, 33)
-        status.Size = UDim2.new(1, -80, 0, 18)
-        task.spawn(function()
-            local ok, userId = pcall(function() return Players:GetUserIdFromNameAsync(userName) end)
-            if ok and userId and avatar.Parent then avatar.Image = headshot(userId) end
-        end)
-    end
-end
-
 local function installDoctor(window, gui, t, root, scale)
     local library = window.Library
     local issues, selected, previewed = {}, nil, nil
@@ -2058,7 +2033,7 @@ function BollUI:CreateWindow(options)
     make("Frame", {BackgroundColor3 = t.Stroke, BorderSizePixel = 0,
         Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -1)}, top)
     local brandName = options.Title or options.Brand or self.BrandName or "Boll UI"
-    local brandSubtitle = options.Subtitle or self.BrandSubtitle or "v" .. tostring(BollUI.Version)
+    local brandSubtitle = options.Subtitle or self.BrandSubtitle or ""
     potatoLogo(top, UDim2.fromOffset(14, 9), 36)
     local secret = make("TextButton", {Name = "Secret", BackgroundTransparency = 1, Text = "",
         Position = UDim2.fromOffset(14, 9), Size = UDim2.fromOffset(36, 36), ZIndex = 8}, top)
@@ -2073,7 +2048,7 @@ function BollUI:CreateWindow(options)
     end)
 
     local brandRow = make("Frame", {BackgroundTransparency = 1,
-        Position = UDim2.fromOffset(60, 0), Size = UDim2.new(1, -190, 1, 0), ClipsDescendants = true}, top)
+        Position = UDim2.fromOffset(60, 0), Size = UDim2.new(1, -242, 1, 0), ClipsDescendants = true}, top)
     make("UIListLayout", {FillDirection = Enum.FillDirection.Horizontal,
         VerticalAlignment = Enum.VerticalAlignment.Center,
         SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 9)}, brandRow)
@@ -2082,8 +2057,32 @@ function BollUI:CreateWindow(options)
             TextSize = size, TextColor3 = color, Font = font, LayoutOrder = order,
             AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 24)}, brandRow)
     end
-    local title = headerText(brandName, 19, t.Text, Enum.Font.GothamBold, 1)
-    local subtitle = headerText(brandSubtitle, 13, t.Accent2, Enum.Font.GothamMedium, 2)
+    -- Split a trailing semantic version from the hub title.
+    -- Only a numeric version with at least two dot-separated parts is styled;
+    -- digits inside the name (or a lone number at the end) remain ordinary title text.
+    local displayTitle, trailingVersion = tostring(brandName), nil
+    do
+        local prefix, token = displayTitle:match("^(.-)%s+([vV]?%d[%d%.]*)$")
+        if prefix and token then
+            local normalized = token:gsub("^[vV]", "")
+            local valid = normalized:match("^%d+%.%d+$") or normalized:match("^%d+%.%d+%.%d+$")
+            if valid and prefix:match("%S") then
+                displayTitle = prefix
+                trailingVersion = token
+            end
+        end
+    end
+
+    local title = headerText(displayTitle, 19, t.Text, Enum.Font.GothamBold, 1)
+    local versionLabel
+    if trailingVersion then
+        versionLabel = headerText(trailingVersion, 11, Color3.fromRGB(255, 166, 64), Enum.Font.Code, 2)
+        versionLabel.Size = UDim2.fromOffset(0, 18)
+    end
+    local subtitle
+    if brandSubtitle ~= "" then
+        subtitle = headerText(brandSubtitle, 13, t.Accent2, Enum.Font.GothamMedium, trailingVersion and 3 or 2)
+    end
 
     local function headerButton(glyph, offset)
         local b = button(top, glyph, t, 30)
@@ -2864,8 +2863,6 @@ function BollUI:CreateWindow(options)
     welcomeSection:CreateParagraph({
         Content = "Welcome to Boll UI. Add your own sections to Main, or create additional tabs for your project settings.",
     })
-
-    buildCredits(window, t)
 
     local searchTab = window:CreateTab("Search", "search")
     searchTab.Button.LayoutOrder = 999
@@ -6551,6 +6548,135 @@ do
         end
         headerTab(settings, "gear", -118)
         local bell = headerTab(inbox, "bell", -80)
+
+        -- Boll UI system information: library version and contributor credits.
+        local aboutButton = button(window.Topbar, "", t, 30)
+        aboutButton.Name = "HeaderLibraryInfo"
+        aboutButton.Size = UDim2.fromOffset(32, 30)
+        aboutButton.Position = UDim2.new(1, -156, 0, 12)
+        aboutButton.BackgroundColor3 = t.Panel
+        aboutButton.Text = "ⓘ"
+        aboutButton.TextSize = 19
+
+        local aboutOverlay = make("Frame", {
+            Name = "BollLibraryInfoOverlay",
+            BackgroundColor3 = Color3.new(0, 0, 0),
+            BackgroundTransparency = 0.42,
+            BorderSizePixel = 0,
+            Size = UDim2.fromScale(1, 1),
+            Visible = false,
+            ZIndex = 80,
+        }, window.Root)
+
+        local aboutPanel = make("Frame", {
+            Name = "BollLibraryInfoPanel",
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromScale(0.5, 0.5),
+            Size = UDim2.fromOffset(420, 334),
+            BackgroundColor3 = t.Panel,
+            BorderSizePixel = 0,
+            ZIndex = 81,
+        }, aboutOverlay)
+        corner(aboutPanel, 14)
+        stroke(aboutPanel, t.Stroke, 0)
+
+        local aboutTitle = label(aboutPanel, "Boll UI System", 17, t.Text, Enum.Font.GothamBold)
+        aboutTitle.Position = UDim2.fromOffset(18, 12)
+        aboutTitle.Size = UDim2.new(1, -64, 0, 26)
+        aboutTitle.ZIndex = 82
+
+        local aboutClose = button(aboutPanel, "×", t, 28)
+        aboutClose.Name = "CloseLibraryInfo"
+        aboutClose.Size = UDim2.fromOffset(30, 28)
+        aboutClose.Position = UDim2.new(1, -42, 0, 10)
+        aboutClose.TextSize = 19
+        aboutClose.ZIndex = 83
+
+        local versionLine = label(aboutPanel, "Boll UI Gen 3  ·  Version " .. tostring(BollUI.Version), 13, t.Accent2)
+        versionLine.Position = UDim2.fromOffset(18, 46)
+        versionLine.Size = UDim2.new(1, -36, 0, 22)
+        versionLine.ZIndex = 82
+
+        local releaseLine = label(aboutPanel, "Release date: 27 December 2026", 12, t.Muted)
+        releaseLine.Position = UDim2.fromOffset(18, 68)
+        releaseLine.Size = UDim2.new(1, -36, 0, 20)
+        releaseLine.ZIndex = 82
+
+        local creditsHeading = label(aboutPanel, "Created by", 13, t.Text, Enum.Font.GothamSemibold)
+        creditsHeading.Position = UDim2.fromOffset(18, 98)
+        creditsHeading.Size = UDim2.new(1, -36, 0, 20)
+        creditsHeading.ZIndex = 82
+
+        local creditsList = make("ScrollingFrame", {
+            Name = "LibraryContributors",
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            Position = UDim2.fromOffset(14, 122),
+            Size = UDim2.new(1, -28, 0, 198),
+            CanvasSize = UDim2.new(),
+            AutomaticCanvasSize = Enum.AutomaticSize.Y,
+            ScrollBarThickness = 3,
+            ScrollBarImageColor3 = t.Muted,
+            ZIndex = 82,
+        }, aboutPanel)
+        make("UIListLayout", {Padding = UDim.new(0, 7), SortOrder = Enum.SortOrder.LayoutOrder}, creditsList)
+        make("UIPadding", {
+            PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 4),
+            PaddingLeft = UDim.new(0, 2), PaddingRight = UDim.new(0, 4),
+        }, creditsList)
+
+        for index, userName in ipairs(CREDIT_NAMES) do
+            local card = make("Frame", {
+                Name = "ContributorCard", BackgroundColor3 = t.Panel2, BorderSizePixel = 0,
+                Size = UDim2.new(1, -4, 0, 58), LayoutOrder = index, ZIndex = 83,
+            }, creditsList)
+            corner(card, 9)
+            stroke(card, t.Stroke, 0.3)
+            local avatar = make("ImageLabel", {
+                Name = "ContributorAvatar", BackgroundColor3 = t.Panel, BorderSizePixel = 0,
+                Position = UDim2.fromOffset(6, 5), Size = UDim2.fromOffset(48, 48),
+                Image = "", ZIndex = 84,
+            }, card)
+            corner(avatar, 24)
+            stroke(avatar, t.Accent, 0.1)
+            local nameLabel = label(card, userName, 13, t.Text, Enum.Font.GothamMedium)
+            nameLabel.Position = UDim2.fromOffset(64, 7)
+            nameLabel.Size = UDim2.new(1, -74, 0, 20)
+            nameLabel.ZIndex = 84
+            local roleLabel = label(card, "Boll UI contributor", 10, t.Muted)
+            roleLabel.Position = UDim2.fromOffset(64, 29)
+            roleLabel.Size = UDim2.new(1, -74, 0, 17)
+            roleLabel.ZIndex = 84
+            task.spawn(function()
+                local ok, userId = pcall(function() return Players:GetUserIdFromNameAsync(userName) end)
+                if ok and userId and avatar.Parent then avatar.Image = headshot(userId) end
+            end)
+        end
+
+        local function setAboutVisible(visible)
+            aboutOverlay.Visible = visible
+            if visible then
+                aboutOverlay.BackgroundTransparency = 1
+                tween(aboutOverlay, 0.16, {BackgroundTransparency = 0.42}, "LibraryInfoIn")
+                aboutPanel.Size = UDim2.fromOffset(400, 318)
+                tween(aboutPanel, 0.18, {Size = UDim2.fromOffset(420, 334)}, "LibraryInfoPanelIn")
+            end
+        end
+        aboutButton.Activated:Connect(function()
+            setAboutVisible(not aboutOverlay.Visible)
+        end)
+        aboutClose.Activated:Connect(function() setAboutVisible(false) end)
+        aboutOverlay.InputBegan:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1
+                or input.UserInputType == Enum.UserInputType.Touch then
+                local point = input.Position
+                local panelPos, panelSize = aboutPanel.AbsolutePosition, aboutPanel.AbsoluteSize
+                if point.X < panelPos.X or point.X > panelPos.X + panelSize.X
+                    or point.Y < panelPos.Y or point.Y > panelPos.Y + panelSize.Y then
+                    setAboutVisible(false)
+                end
+            end
+        end)
         local badge = make("Frame", {Name = "Badge", BackgroundColor3 = t.Bad, BorderSizePixel = 0,
             Size = UDim2.fromOffset(8, 8), Position = UDim2.new(1, -6, 0, -2), Visible = false}, bell)
 
@@ -6739,13 +6865,6 @@ do
         window.Gui.DescendantAdded:Connect(function(o) task.defer(translate, o) end)
         if options.Language then
             window:SetLanguage(options.Language)
-        else
-
-            local createTab = window.CreateTab
-            function window:CreateTab(name, icon)
-                if string.find(name, "[\208\209]") then self:SetLanguage("ru") end
-                return createTab(self, name, icon)
-            end
         end
 
         local root, gui = window.Root, window.Gui
