@@ -346,7 +346,7 @@ BollUI:Swallow("YOUR_SCRIPT_LINK", { "Main", "Combat" })  -- remove tabs while p
 
 Letter case does not matter. `Settings` and `Notifications` stay. In `Swallow` the tabs are removed after the script has run, so features that are on by default still start.
 
-#### Swallow: scripts for other UI libraries (new in 7.22)
+#### Swallow: scripts for other UI libraries (new in 7.22, beta)
 
 **Tutorial**
 
@@ -366,21 +366,21 @@ BollUI:Swallow("YOUR_SCRIPT_LINK")  -- run
 
 | Option | What it does |
 |---|---|
-| `DryRun` | analyses the script and does not run it |
-| `AllowRisky` | runs even if suspicious text was found |
-| `OnStage` | `function(number, name)` for the five stages (names are in Russian) |
+| `DryRun` (beta) | analyses the script and does not run it |
+| `AllowRisky` (beta) | runs even if suspicious text was found |
+| `OnStage` (beta) | `function(number, name)` for the five stages (names are in Russian) |
 
 | In `report` | Meaning |
 |---|---|
-| `Ok, Error` | result and the reason of a failure |
-| `Stage` | stage reached, 1–5 |
-| `Library` | name of the detected library |
-| `Translated` | number of translated elements |
-| `Missing` | calls that have no translation |
-| `Warnings` | warnings |
-| `Window` | the created window |
+| `Ok, Error` (beta) | result and the reason of a failure |
+| `Stage` (beta) | stage reached, 1–5 |
+| `Library` (beta) | name of the detected library |
+| `Translated` (beta) | number of translated elements |
+| `Missing` (beta) | calls that have no translation |
+| `Warnings` (beta) | warnings |
+| `Window` (beta) | the created window |
 
-**Supported (11):** Rayfield, ArrayField, Orion, Fluent, Linoria, Obsidian, Kavo, WindUI, Venyx, Mercury, Wizard.
+**Beta support (11):** Rayfield, ArrayField, Orion, Fluent, Linoria, Obsidian, Kavo, WindUI, Venyx, Mercury, Wizard.
 
 Limits: the library link must contain its name and be loaded with `game:HttpGet`. Library configs, theme and save managers and dialogs are not carried over. Mouse keybinds, hold-to-interact and refreshing multi-choice lists are not supported. Check `report.Missing` and `report.Warnings`. The adapters were tested with a simulation, not in Roblox.
 
@@ -1285,7 +1285,7 @@ BollUI:Swallow("ССЫЛКА_НА_ТВОЙ_СКРИПТ", { "Main", "Combat" }) 
 
 Регистр букв не важен. `Settings` и `Notifications` остаются. В `Swallow` вкладки удаляются после запуска скрипта, поэтому функции, включённые по умолчанию, всё равно сработают.
 
-#### Swallow: скрипты на других UI-библиотеках (новое в 7.22)
+#### Swallow: скрипты на других UI-библиотеках (новое в 7.22, бета)
 
 **Туториал**
 
@@ -1305,21 +1305,21 @@ BollUI:Swallow("ССЫЛКА_НА_ТВОЙ_СКРИПТ")  -- запуск
 
 | Параметр | Что делает |
 |---|---|
-| `DryRun` | разбирает скрипт и не запускает |
-| `AllowRisky` | запускает, даже если найден подозрительный текст |
-| `OnStage` | `function(номер, название)` для пяти этапов |
+| `DryRun` (бета) | разбирает скрипт и не запускает |
+| `AllowRisky` (бета) | запускает, даже если найден подозрительный текст |
+| `OnStage` (бета) | `function(номер, название)` для пяти этапов |
 
 | В `report` | Значение |
 |---|---|
-| `Ok, Error` | итог и причина ошибки |
-| `Stage` | до какого этапа дошли, 1–5 |
-| `Library` | какую библиотеку нашёл |
-| `Translated` | сколько элементов переведено |
-| `Missing` | вызовы без перевода |
-| `Warnings` | предупреждения |
-| `Window` | созданное окно |
+| `Ok, Error` (бета) | итог и причина ошибки |
+| `Stage` (бета) | до какого этапа дошли, 1–5 |
+| `Library` (бета) | какую библиотеку нашёл |
+| `Translated` (бета) | сколько элементов переведено |
+| `Missing` (бета) | вызовы без перевода |
+| `Warnings` (бета) | предупреждения |
+| `Window` (бета) | созданное окно |
 
-**Поддерживаются (11):** Rayfield, ArrayField, Orion, Fluent, Linoria, Obsidian, Kavo, WindUI, Venyx, Mercury, Wizard.
+**Бета-поддержка (11):** Rayfield, ArrayField, Orion, Fluent, Linoria, Obsidian, Kavo, WindUI, Venyx, Mercury, Wizard.
 
 Ограничения: в ссылке на библиотеку должно быть её название, а загружаться она должна через `game:HttpGet`. Конфиги, менеджеры тем и сохранений и диалоги не переносятся. Не поддерживаются клавиши мыши, удержание клавиши и обновление списков с несколькими выборами. Смотри `report.Missing` и `report.Warnings`. Переходники проверены на имитации, не в Roblox.
 
