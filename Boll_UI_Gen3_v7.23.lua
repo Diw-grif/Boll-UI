@@ -2057,31 +2057,152 @@ function BollUI:CreateWindow(options)
             TextSize = size, TextColor3 = color, Font = font, LayoutOrder = order,
             AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 24)}, brandRow)
     end
-    -- Split a trailing semantic version from the hub title.
-    -- Only a numeric version with at least two dot-separated parts is styled;
-    -- digits inside the name (or a lone number at the end) remain ordinary title text.
-    local displayTitle, trailingVersion = tostring(brandName), nil
-    do
-        local prefix, token = displayTitle:match("^(.-)%s+([vV]?%d[%d%.]*)$")
-        if prefix and token then
-            local normalized = token:gsub("^[vV]", "")
-            local valid = normalized:match("^%d+%.%d+$") or normalized:match("^%d+%.%d+%.%d+$")
-            if valid and prefix:match("%S") then
-                displayTitle = prefix
-                trailingVersion = token
+    -- Smart Version Parser + configurable typography.
+    -- It recognizes version tokens by boundaries and context, not by a bare "V + digit" check.
+    local nameStyle = type(options.NameStyle) == "table" and options.NameStyle or {}
+    local versionStyle = type(options.VersionStyle) == "table" and options.VersionStyle or {}
+    local versionDetectionEnabled = options.VersionDetection ~= false
+    local allowVersionSuffix = options.AllowVersionSuffix ~= false
+    local versionSuffixWords = {
+        NR = true, BETA = true, ALPHA = true, RELEASE = true, FINAL = true,
+        PREVIEW = true, STABLE = true, TEST = true, RC = true, DEV = true,
+    }
+    local function validVersionToken(token)
+        local normalized = tostring(token or "")
+            :gsub("^[Vv][Ee][Rr][Ss][Ii][Oo][Nn]%s*", "")
+            :gsub("^[Vv]%s*", "")
+            :gsub("%s+", "")
+        if normalized == "" or normalized:match("%.$") then return false end
+        if not normalized:match("^%d[%d%.]*$") then return false end
+        for part in normalized:gmatch("[^.]+") do
+            if not part:match("^%d+$") then return false end
+        end
+        return true
+    end
+    local function suffixIsMetadata(suffix)
+        if suffix == "" then return true end
+        if not allowVersionSuffix then return false end
+        local found = false
+        for word in suffix:gmatch("[%w%-]+") do
+            found = true
+            if not versionSuffixWords[string.upper(word)] then return false end
+        end
+        return found and suffix:match("^[%s%w%-]*$") ~= nil
+    end
+    local function findAutomaticVersion(fullName)
+        if not versionDetectionEnabled then return nil end
+        local candidates = {}
+        local function collect(pattern)
+            local cursor = 1
+            while cursor <= #fullName do
+                local first, last = string.find(fullName, pattern, cursor)
+                if not first then break end
+                local token = string.sub(fullName, first, last)
+                local before = first > 1 and string.sub(fullName, first - 1, first - 1) or " "
+                local after = string.sub(fullName, last + 1)
+                local boundaryBefore = not before:match("[%w_]")
+                if boundaryBefore and validVersionToken(token) and suffixIsMetadata(after) then
+                    table.insert(candidates, {First = first, Last = last, Token = token})
+                end
+                cursor = math.max(last + 1, first + 1)
             end
         end
+        collect("[Vv]%s*%d[%d%.]*")
+        collect("[Vv][Ee][Rr][Ss][Ii][Oo][Nn]%s*%d[%d%.]*")
+        table.sort(candidates, function(a, b) return a.First > b.First end)
+        local candidate = candidates[1]
+        if candidate then return candidate end
+        return nil
     end
 
-    local title = headerText(displayTitle, 19, t.Text, Enum.Font.GothamBold, 1)
-    local versionLabel
-    if trailingVersion then
-        versionLabel = headerText(trailingVersion, 11, Color3.fromRGB(255, 166, 64), Enum.Font.Code, 2)
-        versionLabel.Size = UDim2.fromOffset(0, 18)
+    local originalBrandName = tostring(brandName)
+    local currentBrandName = originalBrandName
+    local detectedVersion
+    local forcedVersionText
+    local forcedOccurrence = 1
+    local forceConfig = type(versionStyle.Force) == "table" and versionStyle.Force or {}
+    if forceConfig.Enabled == true and type(forceConfig.Text) == "string" and forceConfig.Text ~= "" then
+        forcedVersionText = forceConfig.Text
+    end
+
+    local title = headerText("", tonumber(nameStyle.Size) or 19,
+        nameStyle.Color or t.Text, nameStyle.Font or Enum.Font.GothamBold, 1)
+    local versionLabel, suffixLabel
+    local function removeOptionalLabel(labelObject)
+        if labelObject then
+            pcall(function() labelObject:Destroy() end)
+        end
+    end
+    local function findForcedVersion(fullName, needle, occurrence)
+        if type(needle) ~= "string" or needle == "" then return nil end
+        local cursor, count = 1, 0
+        while cursor <= #fullName do
+            local first, last = string.find(fullName, needle, cursor, true)
+            if not first then break end
+            count += 1
+            if count == (tonumber(occurrence) or 1) then
+                return {First = first, Last = last, Token = needle}
+            end
+            cursor = last + 1
+        end
+        return nil
     end
     local subtitle
+    local function renderBrandTitle(fullName)
+        fullName = tostring(fullName or "")
+        removeOptionalLabel(versionLabel)
+        removeOptionalLabel(suffixLabel)
+        versionLabel, suffixLabel = nil, nil
+
+        local match
+        if forcedVersionText then
+            match = findForcedVersion(fullName, forcedVersionText, forcedOccurrence)
+        elseif versionDetectionEnabled then
+            match = findAutomaticVersion(fullName)
+        end
+        if versionStyle.Enabled == false then
+            match = nil
+        end
+
+        local beforeText, afterText = fullName, ""
+        if match then
+            beforeText = string.sub(fullName, 1, match.First - 1)
+            afterText = string.sub(fullName, match.Last + 1)
+            beforeText = beforeText:gsub("%s+$", "")
+            afterText = afterText:gsub("^%s+", "")
+        end
+
+        title.Text = beforeText
+        title.TextSize = tonumber(nameStyle.Size) or 19
+        title.TextColor3 = nameStyle.Color or t.Text
+        title.Font = nameStyle.Font or Enum.Font.GothamBold
+
+        if match and versionStyle.Enabled ~= false then
+            versionLabel = headerText(match.Token,
+                tonumber(versionStyle.Size) or 11,
+                versionStyle.Color or Color3.fromRGB(255, 166, 64),
+                versionStyle.Font or Enum.Font.Code, 2)
+            versionLabel.Size = UDim2.fromOffset(0, 18)
+        end
+        if afterText ~= "" then
+            suffixLabel = headerText(afterText,
+                tonumber(nameStyle.Size) or 19,
+                nameStyle.Color or t.Text,
+                nameStyle.Font or Enum.Font.GothamBold,
+                match and 3 or 2)
+        end
+        if subtitle then
+            subtitle.LayoutOrder = (match and 4) or (afterText ~= "" and 3 or 2)
+        end
+        currentBrandName = fullName
+        detectedVersion = match and match.Token or nil
+        return match ~= nil, detectedVersion
+    end
+
+    renderBrandTitle(originalBrandName)
     if brandSubtitle ~= "" then
-        subtitle = headerText(brandSubtitle, 13, t.Accent2, Enum.Font.GothamMedium, trailingVersion and 3 or 2)
+        subtitle = headerText(brandSubtitle, 13, t.Accent2, Enum.Font.GothamMedium,
+            (versionLabel and 4) or (suffixLabel and 3) or 2)
     end
 
     local function headerButton(glyph, offset)
@@ -2273,6 +2394,72 @@ function BollUI:CreateWindow(options)
         ActiveTab = nil,
     }, Window)
     window.TitleLabel = title
+    window.VersionLabel = versionLabel
+    window.VersionSuffixLabel = suffixLabel
+
+    function window:SetVersionOverride(versionText, occurrence)
+        if type(versionText) ~= "string" or versionText == "" then
+            return false, "Version text must be a non-empty string"
+        end
+        forcedVersionText = versionText
+        forcedOccurrence = math.max(1, math.floor(tonumber(occurrence) or 1))
+        local ok, detected = renderBrandTitle(currentBrandName or originalBrandName)
+        self.VersionLabel = versionLabel
+        self.VersionSuffixLabel = suffixLabel
+        if not ok then
+            forcedVersionText = nil
+            renderBrandTitle(currentBrandName or originalBrandName)
+            self.VersionLabel = versionLabel
+            self.VersionSuffixLabel = suffixLabel
+            return false, "The requested version text was not found in the current hub name"
+        end
+        return true, detected
+    end
+
+    function window:ClearVersionOverride()
+        forcedVersionText = nil
+        forcedOccurrence = 1
+        local ok, detected = renderBrandTitle(currentBrandName or originalBrandName)
+        self.VersionLabel = versionLabel
+        self.VersionSuffixLabel = suffixLabel
+        return ok, detected
+    end
+
+    function window:GetDetectedVersion()
+        return detectedVersion
+    end
+
+    function window:SetVersionStyle(config)
+        if type(config) ~= "table" then
+            return false, "Version style expects a configuration table"
+        end
+        for key, value in pairs(config) do
+            if key ~= "Force" then versionStyle[key] = value end
+        end
+        if type(config.Force) == "table" then
+            for key, value in pairs(config.Force) do forceConfig[key] = value end
+            if forceConfig.Enabled == true and type(forceConfig.Text) == "string" and forceConfig.Text ~= "" then
+                forcedVersionText = forceConfig.Text
+            elseif config.Force.Enabled == false then
+                forcedVersionText = nil
+            end
+        end
+        local ok, detected = renderBrandTitle(currentBrandName or originalBrandName)
+        self.VersionLabel = versionLabel
+        self.VersionSuffixLabel = suffixLabel
+        return ok, detected
+    end
+
+    function window:SetVersionDetectionEnabled(enabled)
+        if type(enabled) ~= "boolean" then
+            return false, "Enabled must be a boolean"
+        end
+        versionDetectionEnabled = enabled
+        local ok, detected = renderBrandTitle(currentBrandName or originalBrandName)
+        self.VersionLabel = versionLabel
+        self.VersionSuffixLabel = suffixLabel
+        return ok, detected
+    end
 
     window._setDragLocked = function(locked)
         menuDragLocked = locked == true
@@ -2646,9 +2833,19 @@ function BollUI:CreateWindow(options)
     end
 
     function window:SetTitle(newTitle, newSubtitle)
-        self.TitleLabel.Text = tostring(newTitle or "Boll UI")
-        if newSubtitle ~= nil then self.SubtitleLabel.Text = tostring(newSubtitle) end
+        local nextTitle = tostring(newTitle or "Boll UI")
+        originalBrandName = nextTitle
+        currentBrandName = nextTitle
+        forcedVersionText = (forceConfig.Enabled == true and type(forceConfig.Text) == "string")
+            and forceConfig.Text or nil
+        renderBrandTitle(nextTitle)
+        self.VersionLabel = versionLabel
+        self.VersionSuffixLabel = suffixLabel
+        if newSubtitle ~= nil and self.SubtitleLabel then
+            self.SubtitleLabel.Text = tostring(newSubtitle)
+        end
         self.Library:SetBranding(newTitle, newSubtitle)
+        return true
     end
 
     function window:GetTab(tabName)
