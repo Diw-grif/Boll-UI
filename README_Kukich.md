@@ -10,7 +10,7 @@ A pixel-style Roblox UI library inspired by Terraria.
 
 ## English
 
-New in Gen 3 7.22: `Swallow`, which runs Rayfield and Orion scripts in the Boll UI look.
+New in Gen 3 7.22: `Swallow`, which runs scripts made for 11 UI libraries in the Boll UI look.
 
 Added in 7.21: Terra-style sliders, premium lock, four new icons, tab groups, avatars in dropdowns, Custom Search.
 
@@ -318,15 +318,22 @@ if not Window then return end
 
 Checks inside a script can be bypassed by anyone who edits it.
 
-#### Swallow: Rayfield and Orion scripts (new in 7.22)
+#### Swallow: scripts for other UI libraries (new in 7.22)
 
-`BollUI:Swallow(source, options)` takes a script (code as text, or a link) made for Rayfield or Orion and runs it with a Boll UI window.
+**Tutorial**
+
+1. Load Boll UI Gen 3 (see Quick start).
+2. Put the link to your script for a supported library (or its code) in place of `YOUR_SCRIPT_LINK`.
+3. Run with `DryRun = true` first and read `report.Error`.
+4. If there is no error, run without `DryRun`.
+
+`BollUI:Swallow(source, options)` takes a script (code as text, or a link) made for a supported library and runs it with a Boll UI window.
 
 ```lua
-local report = BollUI:Swallow("https://example.com/script.lua", { DryRun = true })  -- check only
+local report = BollUI:Swallow("YOUR_SCRIPT_LINK", { DryRun = true })  -- check only
 print(report.Ok, report.Library, report.Error)
 
-BollUI:Swallow("https://example.com/script.lua")  -- run
+BollUI:Swallow("YOUR_SCRIPT_LINK")  -- run
 ```
 
 | Option | What it does |
@@ -339,13 +346,15 @@ BollUI:Swallow("https://example.com/script.lua")  -- run
 |---|---|
 | `Ok, Error` | result and the reason of a failure |
 | `Stage` | stage reached, 1–5 |
-| `Library` | `"Rayfield"` or `"Orion"` |
+| `Library` | name of the detected library |
 | `Translated` | number of translated elements |
 | `Missing` | calls that have no translation |
 | `Warnings` | warnings |
 | `Window` | the created window |
 
-Limits: the library must be loaded in the script as `loadstring(game:HttpGet("..."))()` with `rayfield`, `sirius.menu` or `orion` in the link. Rayfield configs are not carried over, and hold-to-interact keybinds are not supported.
+**Supported (11):** Rayfield, ArrayField, Orion, Fluent, Linoria, Obsidian, Kavo, WindUI, Venyx, Mercury, Wizard.
+
+Limits: the library link must contain its name and be loaded with `game:HttpGet`. Library configs, theme and save managers and dialogs are not carried over. Mouse keybinds, hold-to-interact and refreshing multi-choice lists are not supported. Check `report.Missing` and `report.Warnings`. The adapters were tested with a simulation, not in Roblox.
 
 **Run only scripts you trust.** The check looks for a few strings (Discord webhooks, Telegram API, cookies) and hidden code can get past it. Leave `AllowRisky` off.
 
@@ -376,7 +385,7 @@ With `Provider = "ScriptBlox"` and no `OnSelect`, tapping a result copies the sc
 | `BollUI:CreateWindow(options)` | creates the menu |
 | `BollUI:Initialize(options)` | opens the default window |
 | `BollUI:GetVersion()` | version |
-| `BollUI:Swallow(source, options)` | runs a Rayfield or Orion script |
+| `BollUI:Swallow(source, options)` | runs a script made for another UI library |
 | `Window:CreateCustomSearch(options)` | own search tab |
 | `BollUI:Destroy()` | removes the library |
 | `BollUI:Notify(title, message, seconds, options)` | notification |
@@ -912,7 +921,7 @@ The Roblox and Luau pages are in English.
 
 ## Русский
 
-Новое в Gen 3 7.22: `Swallow` — запускает скрипты на Rayfield и Orion в оформлении Boll UI.
+Новое в Gen 3 7.22: `Swallow` — запускает скрипты на 11 UI-библиотеках в оформлении Boll UI.
 
 Появилось в 7.21: ползунки в стиле Terra, премиум-замок, четыре новые иконки, объединение вкладок, аватарки в списках, Custom Search.
 
@@ -1220,15 +1229,22 @@ if not Window then return end
 
 Проверку внутри скрипта может обойти тот, кто умеет его менять.
 
-#### Swallow: скрипты на Rayfield и Orion (новое в 7.22)
+#### Swallow: скрипты на других UI-библиотеках (новое в 7.22)
 
-`BollUI:Swallow(source, options)` берёт скрипт (код строкой или ссылку), написанный под Rayfield или Orion, и запускает его с окном Boll UI.
+**Туториал**
+
+1. Загрузи Boll UI Gen 3 (см. «Быстрый старт»).
+2. Вместо `ССЫЛКА_НА_ТВОЙ_СКРИПТ` вставь ссылку на свой скрипт на поддерживаемой библиотеке (или его код).
+3. Сначала запусти с `DryRun = true` и посмотри `report.Error`.
+4. Если ошибки нет, запускай без `DryRun`.
+
+`BollUI:Swallow(source, options)` берёт скрипт (код строкой или ссылку), написанный под поддерживаемую библиотеку, и запускает его с окном Boll UI.
 
 ```lua
-local report = BollUI:Swallow("https://example.com/script.lua", { DryRun = true })  -- только проверка
+local report = BollUI:Swallow("ССЫЛКА_НА_ТВОЙ_СКРИПТ", { DryRun = true })  -- только проверка
 print(report.Ok, report.Library, report.Error)
 
-BollUI:Swallow("https://example.com/script.lua")  -- запуск
+BollUI:Swallow("ССЫЛКА_НА_ТВОЙ_СКРИПТ")  -- запуск
 ```
 
 | Параметр | Что делает |
@@ -1241,13 +1257,15 @@ BollUI:Swallow("https://example.com/script.lua")  -- запуск
 |---|---|
 | `Ok, Error` | итог и причина ошибки |
 | `Stage` | до какого этапа дошли, 1–5 |
-| `Library` | `"Rayfield"` или `"Orion"` |
+| `Library` | какую библиотеку нашёл |
 | `Translated` | сколько элементов переведено |
 | `Missing` | вызовы без перевода |
 | `Warnings` | предупреждения |
 | `Window` | созданное окно |
 
-Ограничения: библиотека должна загружаться в скрипте как `loadstring(game:HttpGet("..."))()`, а в ссылке должно быть `rayfield`, `sirius.menu` или `orion`. Конфиги Rayfield не переносятся, удержание клавиши не поддерживается.
+**Поддерживаются (11):** Rayfield, ArrayField, Orion, Fluent, Linoria, Obsidian, Kavo, WindUI, Venyx, Mercury, Wizard.
+
+Ограничения: в ссылке на библиотеку должно быть её название, а загружаться она должна через `game:HttpGet`. Конфиги, менеджеры тем и сохранений и диалоги не переносятся. Не поддерживаются клавиши мыши, удержание клавиши и обновление списков с несколькими выборами. Смотри `report.Missing` и `report.Warnings`. Переходники проверены на имитации, не в Roblox.
 
 **Запускай только скрипты, которым доверяешь.** Проверка ищет лишь несколько строк (вебхуки Discord, API Telegram, cookie), и скрытый код может её обойти. Не включай `AllowRisky`.
 
@@ -1278,7 +1296,7 @@ BollUI:Swallow("https://example.com/script.lua")  -- запуск
 | `BollUI:CreateWindow(options)` | создаёт меню |
 | `BollUI:Initialize(options)` | открывает стандартное окно |
 | `BollUI:GetVersion()` | версия |
-| `BollUI:Swallow(source, options)` | запускает скрипт на Rayfield или Orion |
+| `BollUI:Swallow(source, options)` | запускает скрипт на другой UI-библиотеке |
 | `Window:CreateCustomSearch(options)` | своя вкладка поиска |
 | `BollUI:Destroy()` | удаляет библиотеку |
 | `BollUI:Notify(title, message, seconds, options)` | уведомление |

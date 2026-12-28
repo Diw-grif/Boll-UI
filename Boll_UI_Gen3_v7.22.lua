@@ -7641,15 +7641,45 @@ do
     end
 end
 
--- 7.22: Swallow — шим для скриптов на Rayfield и Orion, 5 этапов
+-- 7.22: Swallow — шим для скриптов на 11 UI-библиотеках, 5 этапов
 do
     local STAGES = {"Загрузка", "Анализ", "Подмена", "Запуск", "Отчёт"}
     local RISKS = {"discord%.com/api/webhooks", "discordapp%.com/api/webhooks",
         "api%.telegram%.org", "%.roblosecurity", "getcookie"}
+    -- порядок важен: "arrayfield" содержит "rayfield"
+    local LIBRARIES = {
+        {"ArrayField", "arrayfield"}, {"Rayfield", "rayfield"}, {"Rayfield", "sirius%.menu"},
+        {"Orion", "orion"}, {"Obsidian", "obsidian"}, {"Linoria", "linoria"}, {"Fluent", "fluent"},
+        {"Kavo", "kavo"}, {"WindUI", "windui"}, {"Venyx", "venyx"}, {"Mercury", "mercury"}, {"Wizard", "wizard"},
+    }
+    local ADDONS = {"thememanager", "savemanager", "interfacemanager"}
+
+    local function detect(url)
+        local u = string.lower(tostring(url))
+        for _, addon in ipairs(ADDONS) do
+            if string.find(u, addon) then return "Addon" end
+        end
+        for _, entry in ipairs(LIBRARIES) do
+            if string.find(u, entry[2]) then return entry[1] end
+        end
+        return nil
+    end
+
+    local function findLibrary(code)
+        for _, url in string.gmatch(code, "([\"'])(https?://[^\"'\n]-)%1") do
+            local name = detect(url)
+            if name and name ~= "Addon" then return name end
+        end
+        -- ссылка может собираться из частей: repo .. "Library.lua"
+        for url in string.gmatch(code, "https?://[^%s\"'%)]+") do
+            local name = detect(url)
+            if name and name ~= "Addon" then return name end
+        end
+        return nil
+    end
 
     local function buildShim(library, report)
-        local lib = {Flags = {}}
-        local mainWindow
+        local shared = {window = nil, flags = {}, options = {}, toggles = {}}
 
         -- неизвестный метод не роняет скрипт, а попадает в отчёт
         local function safe(object, kind)
@@ -7662,206 +7692,789 @@ do
                 end
             end})
         end
-        local function count() report.Translated += 1 end
+        local function warning(text)
+            if not table.find(report.Warnings, text) then table.insert(report.Warnings, text) end
+        end
+        local function count() report.Translated = report.Translated + 1 end
         local function call(callback, ...)
-            if callback then task.spawn(callback, ...) end
+            if type(callback) == "function" then task.spawn(callback, ...) end
+        end
+        local function first(...)
+            local values = table.pack(...)
+            for i = 1, values.n do
+                if values[i] ~= nil then return values[i] end
+            end
+            return nil
+        end
+        local function plain(value)
+            if type(value) == "table" then return first(value.Title, value.Name, value[1]) end
+            return value
         end
 
-        local function handle(api, o, convert)
+        local function makeWindow(title, keySettings)
+            if shared.window then return shared.window end
+            exportedBollUI:Ignite()
+            local window = exportedBollUI:CreateWindow({Name = tostring(title or library),
+                KeySystem = keySettings ~= nil, KeySettings = keySettings})
+            if not window then error("ключ не принят", 0) end
+            shared.window = window
+            report.Window = window
+            return window
+        end
+
+        -- вкладка: секция "Основное" создаётся только когда нужна
+        local function makeTab(name, icon)
+            local window = shared.window or makeWindow(library)
+            local tab = window:CreateTab(tostring(name or "Main"), type(icon) == "string" and icon or nil)
+            local holder = {tab = tab, current = nil}
+            function holder.get()
+                holder.current = holder.current or tab:CreateSection("Основное", "Full")
+                return holder.current
+            end
+            function holder.new(title)
+                holder.current = tab:CreateSection(tostring(title or "Раздел"), "Full")
+                return holder.current
+            end
+            return holder
+        end
+
+        ---------------------------------------------------------------- один объект на все библиотеки
+        local build = {}
+
+        local function element(kind, value, apply)
+            local e = {listeners = {}}
+            local object = {Value = value, CurrentValue = value, Type = kind}
+            e.object = object
+            function e.emit(v)
+                object.Value, object.CurrentValue = v, v
+                for _, listener in ipairs(e.listeners) do call(listener, v) end
+            end
+            function e.set(v)
+                if apply then v = first(apply(v), v) end
+                e.emit(v)
+            end
+            function object.Set(_, v) e.set(v) end
+            function object.SetValue(_, v) e.set(v) end
+            function object.GetValue() return object.Value end
+            function object.GetState() return object.Value end
+            function object.OnChanged(_, fn)
+                table.insert(e.listeners, fn)
+                call(fn, object.Value)
+                return object
+            end
+            function object.OnClick(_, fn)
+                table.insert(e.listeners, fn)
+                return object
+            end
+            -- цепочки Linoria: AddToggle(...):AddKeyPicker(...)
+            function object.AddColorPicker(_, id, o)
+                o = o or {}
+                return build.color(e.holder, o.Title or id, o.Default, o.Callback, id)
+            end
+            function object.AddKeyPicker(_, id, o)
+                o = o or {}
+                return build.keybind(e.holder, o.Text or id, o.Default, function(state) call(o.Callback, state) end,
+                    o.ChangedCallback, id)
+            end
+            function object.AddButton(_, a, b)
+                if type(a) == "table" then a, b = a.Text, a.Func end
+                return build.button(e.holder, a, b)
+            end
+            safe(object, kind)
+            return e
+        end
+
+        local function register(e, id, holder)
+            e.holder = holder
+            if id ~= nil then
+                shared.flags[id] = e.object
+                if e.object.Type == "Toggle" then shared.toggles[id] = e.object
+                else shared.options[id] = e.object end
+            end
             count()
-            local object = {CurrentValue = o.CurrentValue or o.Default, Value = o.CurrentValue or o.Default}
-            function object:Set(value)
-                if api and api.Set then api:Set(value) end
-                self.CurrentValue, self.Value = value, value
-                call(o.Callback, convert and convert(value) or value)
-            end
-            if o.Flag then lib.Flags[o.Flag] = object end
-            return safe(object, "Element"), object
+            return e.object
         end
 
-        local function elements(target, getSection)
-            local function button(_, o)
-                count()
-                local api = getSection():CreateButton({Name = o.Name, Callback = o.Callback})
-                return safe({Set = function(_, text) api:SetText(text) end}, "Button")
-            end
-            local function toggle(_, o)
-                local public, object
-                local api = getSection():CreateToggle({Name = o.Name,
-                    Default = o.CurrentValue == true or o.Default == true,
-                    Callback = function(v)
-                        object.CurrentValue, object.Value = v, v
-                        call(o.Callback, v)
-                    end})
-                public, object = handle(api, o)
-                return public
-            end
-            local function slider(_, o)
-                local range = o.Range or {o.Min or 0, o.Max or 100}
-                local step = o.Increment or 1
-                local public, object, api
-                local function snap(v)
-                    return math.clamp(range[1] + math.floor((v - range[1]) / step + 0.5) * step, range[1], range[2])
-                end
-                local last = o.CurrentValue or o.Default or range[1]
-                api = getSection():CreateSlider({Name = o.Name, Min = range[1], Max = range[2], Default = last,
-                    Callback = function(v)
-                        local value = snap(v)
-                        if value == last then return end
-                        last = value
-                        object.CurrentValue, object.Value = value, value
-                        call(o.Callback, value)
-                    end})
-                public, object = handle(api, o)
-                return public
-            end
-            local function textbox(_, o)
-                local api
-                api = getSection():CreateTextbox({Name = o.Name, Placeholder = o.PlaceholderText,
-                    Default = o.CurrentValue or o.Default,
-                    Callback = function(text)
-                        call(o.Callback, text)
-                        if o.RemoveTextAfterFocusLost or o.TextDisappear then api:Set("") end
-                    end})
-                return (handle(api, o))
-            end
-            local function dropdown(_, o)
-                local current = o.CurrentOption or o.Default
-                local asTable = o.CurrentOption ~= nil
-                local multi = o.MultipleOptions == true
-                if not multi and type(current) == "table" then current = current[1] end
-                if multi and type(current) == "string" then current = {current} end
-                local function convert(v)
-                    if multi or not asTable then return v end
-                    return {v}
-                end
-                local api = getSection()[multi and "CreateMultiDropdown" or "CreateDropdown"](getSection(), {
-                    Name = o.Name, Options = o.Options, Default = current,
-                    Callback = function(v) call(o.Callback, convert(v)) end})
-                count()
-                local object = {CurrentOption = o.CurrentOption}
-                function object:Set(value)
-                    if not multi and type(value) == "table" then value = value[1] end
-                    api:Set(value)
-                    self.CurrentOption = convert(value)
-                    call(o.Callback, convert(value))
-                end
-                function object:Refresh(values) api:Refresh(values) end
-                if o.Flag then lib.Flags[o.Flag] = object end
-                return safe(object, "Dropdown")
-            end
-            local function keybind(_, o)
-                local key = o.CurrentKeybind or o.Default
-                if type(key) == "string" then
-                    local ok, found = pcall(function() return Enum.KeyCode[key] end)
-                    key = ok and found or nil
-                end
-                key = key or Enum.KeyCode.RightShift
-                if o.HoldToInteract or o.Hold then
-                    table.insert(report.Warnings, "удержание клавиши не поддерживается: " .. tostring(o.Name))
-                end
-                local api = getSection():CreateKeybind({Name = o.Name, Default = key,
-                    Callback = function(pressed)
-                        if pressed ~= key then key = pressed return end -- только смена клавиши
-                        call(o.Callback, pressed.Name)
-                    end})
-                count()
-                return safe({Set = function(_, v)
-                    if type(v) == "string" then v = Enum.KeyCode[v] end
-                    key = v
-                    api:Set(v)
-                end}, "Keybind")
-            end
-            local function color(_, o)
-                local api = getSection():CreateColorPicker({Name = o.Name, Default = o.Color or o.Default,
-                    Callback = o.Callback})
-                return (handle(api, o))
-            end
-            local function labelElement(_, text)
-                count()
-                if type(text) == "table" then text = text.Name or text.Text end
-                return safe(getSection():CreateLabel({Text = tostring(text)}), "Label")
-            end
-            local function paragraph(_, first, second)
-                count()
-                local o = type(first) == "table" and first or {Title = first, Content = second}
-                local text = tostring(o.Title or "") .. "\n" .. tostring(o.Content or "")
-                return safe(getSection():CreateParagraph({Content = text}), "Paragraph")
-            end
-            local function divider()
-                count()
-                getSection():CreateDivider()
-                return safe({}, "Divider")
-            end
+        function build.button(holder, name, callback)
+            local api = holder.get():CreateButton({Name = tostring(name or "Button"),
+                Callback = function() call(callback) end})
+            local e = element("Button")
+            local object = e.object
+            local function rename(_, text) api:SetText(text) end
+            object.Set, object.SetText, object.SetTitle, object.UpdateButton = rename, rename, rename, rename
+            return register(e, nil, holder)
+        end
 
-            local names = library == "Rayfield" and {
-                CreateButton = button, CreateToggle = toggle, CreateSlider = slider, CreateInput = textbox,
-                CreateDropdown = dropdown, CreateKeybind = keybind, CreateColorPicker = color,
-                CreateLabel = labelElement, CreateParagraph = paragraph, CreateDivider = divider,
-            } or {
-                AddButton = button, AddToggle = toggle, AddSlider = slider, AddTextbox = textbox,
-                AddDropdown = dropdown, AddBind = keybind, AddColorpicker = color,
-                AddLabel = labelElement, AddParagraph = paragraph,
-            }
-            for name, method in pairs(names) do target[name] = method end
+        function build.toggle(holder, name, default, callback, id)
+            local api, e
+            api = holder.get():CreateToggle({Name = tostring(name or "Toggle"), Default = default == true,
+                Callback = function(v)
+                    e.emit(v)
+                    call(callback, v)
+                end})
+            e = element("Toggle", default == true, function(v)
+                v = v == true
+                api:Set(v)
+                call(callback, v)
+                return v
+            end)
+            e.object.UpdateToggle = function() warning("переименование переключателя не поддерживается") end
+            return register(e, id, holder)
+        end
+
+        function build.slider(holder, name, min, max, default, step, callback, id)
+            min, max = tonumber(min) or 0, tonumber(max) or 100
+            if max < min then min, max = max, min end
+            step = tonumber(step) or 1
+            if step <= 0 then step = 1 end
+            local function snap(v)
+                return math.clamp(min + math.floor((v - min) / step + 0.5) * step, min, max)
+            end
+            local last = snap(tonumber(default) or min)
+            local api, e
+            api = holder.get():CreateSlider({Name = tostring(name or "Slider"), Min = min, Max = max, Default = last,
+                Callback = function(v)
+                    local value = snap(v)
+                    if value == last then return end
+                    last = value
+                    e.emit(value)
+                    call(callback, value)
+                end})
+            e = element("Slider", last, function(v)
+                last = snap(tonumber(v) or min)
+                api:Set(last)
+                call(callback, last)
+                return last
+            end)
+            return register(e, id, holder)
+        end
+
+        function build.textbox(holder, name, default, placeholder, callback, clear, id)
+            local api, e
+            api = holder.get():CreateTextbox({Name = tostring(name or "Input"), Placeholder = placeholder,
+                Default = tostring(default or ""),
+                Callback = function(text)
+                    e.emit(text)
+                    call(callback, text)
+                    if clear then api:Set("") end
+                end})
+            e = element("Input", tostring(default or ""), function(v)
+                v = tostring(v)
+                api:Set(v)
+                call(callback, v)
+                return v
+            end)
+            return register(e, id, holder)
+        end
+
+        -- shape: "single", "list" (список выбранных), "map" ({имя = true}), "wrapped" ({имя}, как в Rayfield)
+        function build.dropdown(holder, name, values, current, shape, callback, id)
+            local function names(list)
+                local out = {}
+                for _, item in ipairs(list or {}) do table.insert(out, plain(item)) end
+                return out
+            end
+            values = names(values)
+            local multi = shape == "list" or shape == "map"
+            local function inside(v)
+                if type(v) == "number" and not table.find(values, v) then v = values[v] end
+                if multi then
+                    if type(v) ~= "table" then return v ~= nil and {v} or {} end
+                    if v[1] ~= nil then return names(v) end
+                    local out = {}
+                    for _, item in ipairs(values) do
+                        if v[item] then table.insert(out, item) end
+                    end
+                    return out
+                end
+                return plain(v)
+            end
+            local function outside(v)
+                if shape == "map" then
+                    local out = {}
+                    for _, item in ipairs(v) do out[item] = true end
+                    return out
+                end
+                if shape == "wrapped" then return {v} end
+                return v
+            end
+            local start = inside(current)
+            local e
+            local function chosen(v)
+                e.emit(outside(v))
+                e.object.CurrentOption = e.object.Value
+                call(callback, e.object.Value)
+            end
+            local api = holder.get()[multi and "CreateMultiDropdown" or "CreateDropdown"](holder.get(), {
+                Name = tostring(name or "Dropdown"), Options = values,
+                Default = multi and start or first(start, "—"), Callback = chosen})
+            local initial
+            if start ~= nil then initial = outside(start) end
+            e = element("Dropdown", initial, function(v)
+                v = inside(v)
+                if v == nil then return nil end
+                api:Set(v)
+                local out = outside(v)
+                call(callback, out)
+                return out
+            end)
+            local object = e.object
+            object.CurrentOption = object.Value
+            local function refresh(_, list)
+                values = names(list)
+                if multi then
+                    warning("список с несколькими выборами нельзя обновить")
+                else
+                    api:Refresh(values)
+                end
+            end
+            object.Refresh, object.SetValues, object.SetOptions = refresh, refresh, refresh
+            object.AddItems = function(_, list)
+                local all = names(values)
+                for _, item in ipairs(names(list)) do table.insert(all, item) end
+                refresh(nil, all)
+            end
+            return register(e, id, holder)
+        end
+
+        function build.keybind(holder, name, key, onPress, onChange, id)
+            local function toKey(v)
+                if type(v) == "table" then v = v[1] end
+                if type(v) == "string" then
+                    local ok, found = pcall(function() return Enum.KeyCode[v] end)
+                    if not ok then
+                        warning("клавиша не поддерживается: " .. v)
+                        return nil
+                    end
+                    return found
+                end
+                return v
+            end
+            local current = toKey(key) or Enum.KeyCode.RightShift
+            local state = false
+            local e
+            local api = holder.get():CreateKeybind({Name = tostring(name or "Keybind"), Default = current,
+                Callback = function(pressed)
+                    if pressed ~= current then -- это смена клавиши, а не нажатие
+                        current = pressed
+                        e.object.Value, e.object.CurrentValue = pressed.Name, pressed.Name
+                        call(onChange, pressed)
+                        return
+                    end
+                    state = not state
+                    call(onPress, state, pressed.Name)
+                    for _, listener in ipairs(e.listeners) do call(listener, state) end
+                end})
+            e = element("Keybind", current.Name)
+            local object = e.object
+            local function change(_, v)
+                local found = toKey(v)
+                if found then
+                    current = found
+                    api:Set(found)
+                    object.Value, object.CurrentValue = found.Name, found.Name
+                end
+            end
+            object.Set, object.SetValue = change, change
+            object.GetState = function() return state end
+            object.OnChanged = function(_, fn) onChange = fn return object end
+            return register(e, id, holder)
+        end
+
+        function build.color(holder, name, default, callback, id)
+            local e
+            local api = holder.get():CreateColorPicker({Name = tostring(name or "Color"), Default = default,
+                Callback = function(v)
+                    e.emit(v)
+                    call(callback, v)
+                end})
+            e = element("ColorPicker", default or Color3.fromRGB(157, 91, 255), function(v)
+                api:Set(v)
+                call(callback, v)
+                return v
+            end)
+            e.object.Transparency = 0
+            e.object.SetValueRGB = e.object.SetValue
+            return register(e, id, holder)
+        end
+
+        function build.label(holder, text, id)
+            local api = holder.get():CreateLabel({Text = tostring(plain(text) or "")})
+            local e = element("Label")
+            local object = e.object
+            local function change(_, v) api:Set(tostring(plain(v) or "")) end
+            object.Set, object.SetText, object.UpdateLabel, object.SetTitle = change, change, change, change
+            return register(e, id, holder)
+        end
+
+        function build.paragraph(holder, title, content)
+            title, content = tostring(title or ""), tostring(content or "")
+            local api = holder.get():CreateParagraph({Content = title .. "\n" .. content})
+            local e = element("Paragraph")
+            local object = e.object
+            local function redraw() api:Set(title .. "\n" .. content) end
+            object.Set = function(_, a, b)
+                if type(a) == "table" then a, b = first(a.Title, title), first(a.Content, a.Desc, content) end
+                title, content = tostring(a or title), tostring(b or content)
+                redraw()
+            end
+            object.SetTitle = function(_, v) title = tostring(v) redraw() end
+            object.SetDesc = function(_, v) content = tostring(v) redraw() end
+            object.SetContent = object.SetDesc
+            return register(e, nil, holder)
+        end
+
+        function build.divider(holder)
+            holder.get():CreateDivider()
+            count()
+            return safe({}, "Divider")
+        end
+
+        local function notify(title, content, duration)
+            exportedBollUI:Notify(tostring(title or library), tostring(content or ""), tonumber(duration) or 5)
+        end
+        local function destroy()
+            if shared.window then shared.window:Destroy() end
+        end
+
+        ---------------------------------------------------------------- названия команд каждой библиотеки
+        local adapters = {}
+
+        local function sectionMethods(target, holder, names)
+            for name, method in pairs(names) do
+                target[name] = function(_, ...) return method(holder, ...) end
+            end
             return target
         end
 
-        local function makeTab(window, o, iconText)
-            local name = type(o) == "table" and o.Name or o
-            local tab = window:CreateTab(tostring(name), type(iconText) == "string" and iconText or nil)
-            local current
-            local function section()
-                current = current or tab:CreateSection("Основное", "Full")
-                return current
-            end
-            local adapter = elements({}, section)
-            local function newSection(_, title)
-                if type(title) == "table" then title = title.Name end
-                local made = tab:CreateSection(tostring(title), "Full")
-                current = made
-                return safe(elements({Set = function() end}, function() return made end), "Section")
-            end
-            adapter[library == "Rayfield" and "CreateSection" or "AddSection"] = newSection
-            return safe(adapter, "Tab")
-        end
-
-        local function createWindow(_, o)
-            o = o or {}
-            local keys
-            if o.KeySystem then
-                keys = table.clone(o.KeySettings or {})
-                if keys.GrabKeyFromSite then
-                    local source = type(keys.Key) == "table" and keys.Key[1] or keys.Key
-                    keys.Key = string.match(game:HttpGet(source), "^%s*(.-)%s*$")
+        -- Rayfield, ArrayField и Orion
+        local function classic(orion)
+            local lib = {Flags = shared.flags, Unloaded = false}
+            local function value(o) return first(o.CurrentValue, o.Default) end
+            local elements = {
+                button = function(h, o) return build.button(h, o.Name, o.Callback) end,
+                toggle = function(h, o) return build.toggle(h, o.Name, value(o), o.Callback, o.Flag) end,
+                slider = function(h, o)
+                    local range = o.Range or {o.Min, o.Max}
+                    return build.slider(h, o.Name, range[1], range[2], value(o), o.Increment, o.Callback, o.Flag)
+                end,
+                textbox = function(h, o)
+                    return build.textbox(h, o.Name, value(o), o.PlaceholderText, o.Callback,
+                        o.RemoveTextAfterFocusLost or o.TextDisappear, o.Flag)
+                end,
+                dropdown = function(h, o)
+                    local shape = o.MultipleOptions and "list" or (o.CurrentOption ~= nil and "wrapped" or "single")
+                    return build.dropdown(h, o.Name, o.Options, first(o.CurrentOption, o.Default), shape,
+                        o.Callback, o.Flag)
+                end,
+                keybind = function(h, o)
+                    if o.HoldToInteract or o.Hold then warning("удержание клавиши не поддерживается") end
+                    return build.keybind(h, o.Name, first(o.CurrentKeybind, o.Default),
+                        function(_, key) call(o.Callback, key) end, nil, o.Flag)
+                end,
+                color = function(h, o) return build.color(h, o.Name, o.Color or o.Default, o.Callback, o.Flag) end,
+                label = function(h, text) return build.label(h, text) end,
+                paragraph = function(h, a, b)
+                    local o = type(a) == "table" and a or {Title = a, Content = b}
+                    return build.paragraph(h, o.Title, o.Content)
+                end,
+                divider = build.divider,
+            }
+            local names = orion and {
+                AddButton = elements.button, AddToggle = elements.toggle, AddSlider = elements.slider,
+                AddTextbox = elements.textbox, AddDropdown = elements.dropdown, AddBind = elements.keybind,
+                AddColorpicker = elements.color, AddLabel = elements.label, AddParagraph = elements.paragraph,
+            } or {
+                CreateButton = elements.button, CreateToggle = elements.toggle, CreateSlider = elements.slider,
+                CreateInput = elements.textbox, CreateDropdown = elements.dropdown, CreateKeybind = elements.keybind,
+                CreateColorPicker = elements.color, CreateLabel = elements.label,
+                CreateParagraph = elements.paragraph, CreateDivider = elements.divider,
+            }
+            local function createWindow(_, o)
+                o = o or {}
+                local keys
+                if o.KeySystem then
+                    keys = table.clone(o.KeySettings or {})
+                    if keys.GrabKeyFromSite then
+                        local source = type(keys.Key) == "table" and keys.Key[1] or keys.Key
+                        keys.Key = string.match(game:HttpGet(source), "^%s*(.-)%s*$")
+                    end
                 end
+                makeWindow(o.Name, keys)
+                local window = {}
+                window[orion and "MakeTab" or "CreateTab"] = function(_, tab, icon)
+                    local holder = makeTab(type(tab) == "table" and tab.Name or tab, icon)
+                    local adapter = sectionMethods({}, holder, names)
+                    adapter[orion and "AddSection" or "CreateSection"] = function(_, title)
+                        if type(title) == "table" then title = title.Name end
+                        holder.new(title)
+                        local section = sectionMethods({Set = function() end}, holder, names)
+                        return safe(section, "Section")
+                    end
+                    return safe(adapter, "Tab")
+                end
+                return safe(window, "Window")
             end
-            exportedBollUI:Ignite()
-            mainWindow = exportedBollUI:CreateWindow({Name = o.Name, KeySystem = o.KeySystem, KeySettings = keys})
-            if not mainWindow then error("ключ не принят", 0) end
-            report.Window = mainWindow
-            local adapter = {}
-            adapter[library == "Rayfield" and "CreateTab" or "MakeTab"] = function(_, tab, icon)
-                return makeTab(mainWindow, tab, icon)
+            if orion then
+                lib.MakeWindow = createWindow
+                lib.MakeNotification = function(_, o) notify(o.Name, o.Content, o.Time) end
+                lib.Init = function() end
+            else
+                lib.CreateWindow = createWindow
+                lib.Notify = function(_, o) notify(o.Title, o.Content, o.Duration) end
+                lib.LoadConfiguration = function() warning("конфиг Rayfield не переносится") end
             end
-            return safe(adapter, "Window")
+            lib.Destroy = destroy
+            return safe(lib, library)
+        end
+        adapters.Rayfield = function() return classic(false) end
+        adapters.ArrayField = adapters.Rayfield
+        adapters.Orion = function() return classic(true) end
+
+        adapters.Fluent = function()
+            local lib = {Options = shared.flags, Unloaded = false, Version = "Boll"}
+            local names = {
+                AddButton = function(h, o) return build.button(h, o.Title, o.Callback) end,
+                AddToggle = function(h, id, o) return build.toggle(h, o.Title, o.Default, o.Callback, id) end,
+                AddSlider = function(h, id, o)
+                    local step = o.Rounding and 10 ^ -o.Rounding or 1
+                    return build.slider(h, o.Title, o.Min, o.Max, o.Default, step, o.Callback, id)
+                end,
+                AddDropdown = function(h, id, o)
+                    return build.dropdown(h, o.Title, o.Values, o.Default, o.Multi and "map" or "single", o.Callback, id)
+                end,
+                AddInput = function(h, id, o)
+                    return build.textbox(h, o.Title, o.Default, o.Placeholder, o.Callback, false, id)
+                end,
+                AddKeybind = function(h, id, o)
+                    return build.keybind(h, o.Title, o.Default, o.Callback, o.ChangedCallback, id)
+                end,
+                AddColorpicker = function(h, id, o) return build.color(h, o.Title, o.Default, o.Callback, id) end,
+                AddParagraph = function(h, o) return build.paragraph(h, o.Title, o.Content) end,
+            }
+            lib.CreateWindow = function(_, o)
+                makeWindow(o and o.Title)
+                return safe({
+                    AddTab = function(_, t)
+                        local holder = makeTab(t.Title, t.Icon)
+                        local tab = sectionMethods({}, holder, names)
+                        tab.AddSection = function(_, title)
+                            holder.new(title)
+                            return safe(sectionMethods({}, holder, names), "Section")
+                        end
+                        return safe(tab, "Tab")
+                    end,
+                    SelectTab = function() end,
+                    Dialog = function() warning("диалоги Fluent не переносятся") end,
+                }, "Window")
+            end
+            lib.Notify = function(_, o) notify(o.Title, o.Content, o.Duration) end
+            lib.Destroy = destroy
+            return safe(lib, library)
         end
 
-        local function notify(_, o)
-            exportedBollUI:Notify(o.Title or o.Name, o.Content, o.Duration or o.Time or 5)
+        -- Linoria и Obsidian
+        adapters.Linoria = function()
+            local lib = {Options = shared.options, Toggles = shared.toggles, Unloaded = false}
+            local names
+            local function toggle(h, id, o)
+                o = o or {}
+                return build.toggle(h, o.Text or id, o.Default, o.Callback, id)
+            end
+            names = {
+                AddToggle = toggle, AddCheckbox = toggle,
+                AddButton = function(h, a, b)
+                    if type(a) == "table" then a, b = a.Text, a.Func end
+                    return build.button(h, a, b)
+                end,
+                AddSlider = function(h, id, o)
+                    local step = o.Rounding and 10 ^ -o.Rounding or 1
+                    return build.slider(h, o.Text or id, o.Min, o.Max, o.Default, step, o.Callback, id)
+                end,
+                AddDropdown = function(h, id, o)
+                    return build.dropdown(h, o.Text or id, o.Values, o.Default, o.Multi and "map" or "single",
+                        o.Callback, id)
+                end,
+                AddInput = function(h, id, o)
+                    return build.textbox(h, o.Text or id, o.Default, o.Placeholder, o.Callback, false, id)
+                end,
+                AddLabel = function(h, text)
+                    if type(text) == "table" then text = text.Text end
+                    return build.label(h, text)
+                end,
+                AddDivider = build.divider,
+            }
+            local function box(holder, title)
+                holder.new(title)
+                return safe(sectionMethods({}, holder, names), "Groupbox")
+            end
+            lib.CreateWindow = function(_, o)
+                makeWindow(o and o.Title)
+                return safe({
+                    AddTab = function(_, t, icon)
+                        if type(t) == "table" then t, icon = t.Name, t.Icon end
+                        local holder = makeTab(t, icon)
+                        local function group(_, title) return box(holder, title) end
+                        local function tabbox()
+                            return safe({AddTab = group}, "Tabbox")
+                        end
+                        return safe({AddLeftGroupbox = group, AddRightGroupbox = group,
+                            AddLeftTabbox = tabbox, AddRightTabbox = tabbox}, "Tab")
+                    end,
+                    AddKeyTab = function() error("кей-вкладка Obsidian не поддерживается", 0) end,
+                }, "Window")
+            end
+            lib.Notify = function(_, a, b)
+                if type(a) == "table" then notify(a.Title, a.Description, a.Time)
+                else notify(library, a, b) end
+            end
+            lib.Unload = function() lib.Unloaded = true destroy() end
+            lib.OnUnload = function() end
+            lib.SetWatermark = function() end
+            lib.SetWatermarkVisibility = function() end
+            lib.KeybindFrame = {Visible = false}
+            return safe(lib, library)
         end
-        local function destroy()
-            if mainWindow then mainWindow:Destroy() end
+        adapters.Obsidian = adapters.Linoria
+
+        adapters.Kavo = function()
+            local names = {
+                NewButton = function(h, text, _, callback) return build.button(h, text, callback) end,
+                NewToggle = function(h, text, _, callback) return build.toggle(h, text, false, callback) end,
+                NewSlider = function(h, text, _, max, min, callback)
+                    return build.slider(h, text, min, max, min, 1, callback)
+                end,
+                NewTextBox = function(h, text, _, callback)
+                    return build.textbox(h, text, "", nil, callback, false)
+                end,
+                NewKeybind = function(h, text, _, key, callback)
+                    return build.keybind(h, text, key, function() call(callback) end)
+                end,
+                NewDropdown = function(h, text, _, list, callback)
+                    return build.dropdown(h, text, list, nil, "single", callback)
+                end,
+                NewColorPicker = function(h, text, _, default, callback)
+                    return build.color(h, text, default, callback)
+                end,
+                NewLabel = function(h, text) return build.label(h, text) end,
+            }
+            local lib = {}
+            lib.CreateLib = function(title)
+                makeWindow(title)
+                return safe({NewTab = function(_, name)
+                    local holder = makeTab(name)
+                    return safe({NewSection = function(_, title2)
+                        holder.new(title2)
+                        return safe(sectionMethods({}, holder, names), "Section")
+                    end}, "Tab")
+                end}, "Window")
+            end
+            lib.ToggleUI = function()
+                local window = shared.window
+                if window and window.Root then window.Root.Visible = not window.Root.Visible end
+            end
+            lib.ChangeColor = function() end
+            return safe(lib, library)
         end
 
-        if library == "Rayfield" then
-            lib.CreateWindow, lib.Notify, lib.Destroy = createWindow, notify, destroy
-            lib.LoadConfiguration = function() table.insert(report.Warnings, "конфиг Rayfield не переносится") end
-        else
-            lib.MakeWindow, lib.MakeNotification, lib.Destroy = createWindow, notify, destroy
-            lib.Init = function() end
+        adapters.WindUI = function()
+            local lib = {}
+            local names
+            local function toggle(h, o) return build.toggle(h, o.Title, o.Value, o.Callback, o.Flag) end
+            names = {
+                Button = function(h, o) return build.button(h, o.Title, o.Callback) end,
+                Toggle = toggle,
+                Slider = function(h, o)
+                    local v = o.Value or {}
+                    return build.slider(h, o.Title, v.Min, v.Max, v.Default, o.Step, o.Callback, o.Flag)
+                end,
+                Input = function(h, o)
+                    return build.textbox(h, o.Title, o.Value, o.Placeholder, o.Callback, false, o.Flag)
+                end,
+                Dropdown = function(h, o)
+                    return build.dropdown(h, o.Title, o.Values, o.Value, o.Multi and "list" or "single",
+                        o.Callback, o.Flag)
+                end,
+                Keybind = function(h, o)
+                    return build.keybind(h, o.Title, o.Value, function(_, key) call(o.Callback, key) end, nil, o.Flag)
+                end,
+                Colorpicker = function(h, o) return build.color(h, o.Title, o.Default, o.Callback, o.Flag) end,
+                Paragraph = function(h, o) return build.paragraph(h, o.Title, o.Desc) end,
+                Divider = build.divider,
+                Space = function() return safe({}, "Space") end,
+            }
+            local function makeWindTab(o)
+                local holder = makeTab(o.Title, o.Icon)
+                local tab = sectionMethods({Select = function() end}, holder, names)
+                tab.Section = function(_, s)
+                    holder.new(s and s.Title)
+                    return safe(sectionMethods({}, holder, names), "Section")
+                end
+                return safe(tab, "Tab")
+            end
+            lib.CreateWindow = function(_, o)
+                o = o or {}
+                local keys
+                if o.KeySystem then
+                    -- чужую кей-систему не пропускаем мимо: или переносим, или отменяем запуск
+                    if type(o.KeySystem) ~= "table" or not o.KeySystem.Key then
+                        error("эта кей-система WindUI не поддерживается", 0)
+                    end
+                    keys = {Key = o.KeySystem.Key, SaveKey = o.KeySystem.SaveKey, KeyLink = o.KeySystem.URL,
+                        Note = o.KeySystem.Note}
+                end
+                makeWindow(o.Title, keys)
+                local window = {Tab = function(_, t) return makeWindTab(t) end}
+                window.Section = function()
+                    return safe({Tab = function(_, t) return makeWindTab(t) end}, "SidebarSection")
+                end
+                window.Divider = function() end
+                window.SelectTab = function() end
+                window.Destroy = destroy
+                return safe(window, "Window")
+            end
+            lib.Notify = function(_, o) notify(o.Title, o.Content, o.Duration) end
+            return safe(lib, library)
         end
-        return safe(lib, library)
+
+        -- Venyx: понимает и таблицы, и позиционные аргументы
+        adapters.Venyx = function()
+            local function args(keys, a, ...)
+                if type(a) == "table" then return a end
+                local values, out = table.pack(a, ...), {}
+                for i, key in ipairs(keys) do out[key] = values[i] end
+                return out
+            end
+            local names = {
+                addButton = function(h, ...)
+                    local o = args({"title", "callback"}, ...)
+                    return build.button(h, o.title, o.callback)
+                end,
+                addToggle = function(h, ...)
+                    local o = args({"title", "default", "callback"}, ...)
+                    return build.toggle(h, o.title, o.default, o.callback)
+                end,
+                addSlider = function(h, ...)
+                    local o = args({"title", "default", "min", "max", "callback"}, ...)
+                    return build.slider(h, o.title, o.min, o.max, o.default, 1, o.callback)
+                end,
+                addTextbox = function(h, ...)
+                    local o = args({"title", "default", "callback"}, ...)
+                    return build.textbox(h, o.title, o.default, nil, o.callback, false)
+                end,
+                addDropdown = function(h, ...)
+                    local o = args({"title", "list", "callback"}, ...)
+                    return build.dropdown(h, o.title, o.list or o.options, o.default, "single", o.callback)
+                end,
+                addKeybind = function(h, ...)
+                    local o = args({"title", "key", "callback", "changedCallback"}, ...)
+                    return build.keybind(h, o.title, o.key or o.default, function() call(o.callback) end,
+                        o.changedCallback)
+                end,
+                addColorPicker = function(h, ...)
+                    local o = args({"title", "default", "callback"}, ...)
+                    return build.color(h, o.title, o.default, o.callback)
+                end,
+            }
+            local lib = {}
+            lib.new = function(a)
+                makeWindow(type(a) == "table" and a.title or a)
+                local ui = {}
+                ui.addPage = function(_, p, icon)
+                    if type(p) == "table" then p = p.title end
+                    local holder = makeTab(p, icon)
+                    return safe({addSection = function(_, s)
+                        if type(s) == "table" then s = s.title end
+                        holder.new(s)
+                        return safe(sectionMethods({}, holder, names), "Section")
+                    end}, "Page")
+                end
+                ui.Notify = function(_, t, text)
+                    if type(t) == "table" then t, text = t.title, t.text end
+                    notify(t, text)
+                end
+                ui.SelectPage = function() end
+                ui.setTheme = function() end
+                ui.toggle = function()
+                    local window = shared.window
+                    if window and window.Root then window.Root.Visible = not window.Root.Visible end
+                end
+                return safe(ui, "Window")
+            end
+            return safe(lib, library)
+        end
+
+        adapters.Mercury = function()
+            local lib = {Themes = setmetatable({}, {__index = function() return {} end})}
+            local names = {
+                Button = function(h, o) return build.button(h, o.Name, o.Callback) end,
+                Toggle = function(h, o) return build.toggle(h, o.Name, o.StartingState, o.Callback) end,
+                Slider = function(h, o)
+                    return build.slider(h, o.Name, o.Min, o.Max, o.Default, 1, o.Callback)
+                end,
+                Textbox = function(h, o) return build.textbox(h, o.Name, "", nil, o.Callback, false) end,
+                Dropdown = function(h, o)
+                    local real, shown = {}, {}
+                    for _, item in ipairs(o.Items or {}) do
+                        local label = type(item) == "table" and item[1] or item
+                        if type(item) == "table" then real[label] = item[2] end
+                        table.insert(shown, label)
+                    end
+                    return build.dropdown(h, o.Name, shown, nil, "single", function(v)
+                        call(o.Callback, first(real[v], v))
+                    end)
+                end,
+                Keybind = function(h, o)
+                    return build.keybind(h, o.Name, o.Keybind, function() call(o.Callback) end)
+                end,
+                ColorPicker = function(h, o) return build.color(h, o.Name, o.Default, o.Callback) end,
+            }
+            lib.Create = function(_, o)
+                makeWindow(o and o.Name)
+                return safe({
+                    Tab = function(_, t)
+                        return safe(sectionMethods({}, makeTab(t.Name, t.Icon), names), "Tab")
+                    end,
+                    Notification = function(_, t) notify(t.Title, t.Text, t.Duration) end,
+                    Credit = function() end,
+                    set_status = function() end,
+                }, "Window")
+            end
+            lib.create = lib.Create
+            return safe(lib, library)
+        end
+
+        -- Wizard: каждое NewWindow становится вкладкой
+        adapters.Wizard = function()
+            local names = {
+                CreateButton = function(h, name, callback) return build.button(h, name, callback) end,
+                CreateTextbox = function(h, name, callback)
+                    return build.textbox(h, name, "", nil, callback, false)
+                end,
+                CreateToggle = function(h, name, callback) return build.toggle(h, name, false, callback) end,
+                CreateDropdown = function(h, name, list, index, callback)
+                    return build.dropdown(h, name, list, index, "single", callback)
+                end,
+                CreateSlider = function(h, name, min, max, default, precise, callback)
+                    return build.slider(h, name, min, max, default, precise and 0.01 or 1, callback)
+                end,
+                CreateColorPicker = function(h, name, default, callback)
+                    return build.color(h, name, default, callback)
+                end,
+            }
+            local lib = {}
+            lib.NewWindow = function(_, title)
+                makeWindow(title)
+                local holder = makeTab(title)
+                return safe({NewSection = function(_, name)
+                    holder.new(name)
+                    return safe(sectionMethods({}, holder, names), "Section")
+                end}, "Window")
+            end
+            return safe(lib, library)
+        end
+
+        return adapters[library](), shared
     end
 
     function exportedBollUI:Swallow(source, options)
@@ -7891,25 +8504,32 @@ do
             end
 
             stage(3)
-            local patched = string.gsub(code,
-                "loadstring%s*%(%s*game%s*:%s*HttpGet%a*%s*%(%s*([\"'])(.-)%1[^%)]-%)%s*%)%s*%(%s*%)",
-                function(_, url)
-                    local u = string.lower(url)
-                    local found
-                    if string.find(u, "rayfield") or string.find(u, "sirius%.menu") then found = "Rayfield"
-                    elseif string.find(u, "orion") then found = "Orion" end
-                    if not found then return nil end
-                    report.Library = found
-                    return "__BollShim_" .. found
-                end)
-            if not report.Library then error("Rayfield или Orion не найдены", 0) end
+            report.Library = findLibrary(code)
+            if not report.Library then error("поддерживаемая библиотека не найдена", 0) end
+            local patched = string.gsub(code, "%f[%w_][Gg]ame%s*:%s*HttpGet%a*%s*%(", "__BollGet(")
             if options.DryRun then return end
 
             stage(4)
             local chunk, syntax = loadstring(patched)
             if not chunk then error(syntax, 0) end
             local environment = setmetatable({}, {__index = getfenv()})
-            environment["__BollShim_" .. report.Library] = buildShim(report.Library, report)
+            local shim, shared = buildShim(report.Library, report)
+            local addon
+            addon = setmetatable({}, {__index = function() return function() return addon end end})
+
+            -- вместо кода библиотеки отдаём метку, а loadstring меняет её на переходник
+            environment.__BollGet = function(url, ...)
+                local name = detect(url)
+                if name == "Addon" then return "__BollAddon" end
+                if name == report.Library then return "__BollShim" end
+                return game:HttpGet(url, ...)
+            end
+            environment.loadstring = function(text, ...)
+                if text == "__BollShim" then return function() return shim end end
+                if text == "__BollAddon" then return function() return addon end end
+                return loadstring(text, ...)
+            end
+            environment.Options, environment.Toggles = shared.options, shared.toggles
             setfenv(chunk, environment)
             chunk()
         end)
