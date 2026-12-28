@@ -1,14 +1,29 @@
-# Boll UI v7.21
+# Boll UI
 
 A pixel-style Roblox UI library inspired by Terraria.
 
-New: Terra-style sliders, premium lock, four new icons, tab groups.
+Пиксельная UI-библиотека для Roblox в духе Terraria.
+
+**Gen 3 v7.21** · **Gen 2 v0.91**
 
 [English](#english) | [Русский](#русский)
 
 ## English
 
-### Quick start
+New in Gen 3 7.21: Terra-style sliders, premium lock, four new icons, tab groups, avatars in dropdowns.
+
+Two separate libraries. Pick one and follow only its part.
+
+| | Gen 3 v7.21 | Gen 2 v0.91 |
+|---|---|---|
+| For | large hubs | beginners, small hubs |
+| Color picker | Hue, Saturation, Brightness | R, G, B, Alpha, HEX |
+| Config saves | toggles and sliders | almost all values |
+| Key system | yes | yes |
+
+### Boll UI Gen 3 v7.21
+
+#### Quick start
 
 ```lua
 local BollUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Diw-grif/Boll-UI/refs/heads/main/Boll_UI_Gen3_v7.21.lua"))()
@@ -17,7 +32,7 @@ BollUI:Ignite()
 local Window = BollUI:CreateWindow({ Name = "My Hub" })
 ```
 
-### Example
+#### Example
 
 A ready template for beginners or for those who don't feel like writing it. It is optional.
 
@@ -38,17 +53,92 @@ Section:CreateSlider({ Id = "MySlider", Name = "Speed", Min = 0, Max = 100, Defa
     Callback = function(value) print(value) end })
 ```
 
-### Lock
+#### Tutorial: your first Gen 3 hub
 
-The menu and the Boll button are **locked by default**. Unlock the menu to drag it by the top bar.
+**Step 1. Load the library.**
 
 ```lua
-Window:Unlock()            -- the menu can be moved
-Window:Lock()              -- fixed again
+local BollUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Diw-grif/Boll-UI/refs/heads/main/Boll_UI_Gen3_v7.21.lua"))()
+BollUI:Ignite()
+```
+
+**Step 2. Create a window.**
+
+```lua
+local Window = BollUI:CreateWindow({ Name = "My Hub", Theme = "Terra" })
+```
+
+**Step 3. Add a tab and two sections.** The second argument of `CreateSection` is `"Left"`, `"Right"` or `"Full"`.
+
+```lua
+local Tab = Window:CreateTab("Visuals", "eye")
+local Colors = Tab:CreateSection("Colors", "Left")
+local Info = Tab:CreateSection("Info", "Right")
+```
+
+**Step 4. Highlight your character in any color.** The Gen 3 picker passes one value, `color`.
+
+```lua
+local Players = game:GetService("Players")
+local highlight = Instance.new("Highlight")
+highlight.Parent = Players.LocalPlayer.Character
+
+Colors:CreateColorPicker({
+    Name = "ESP",
+    Default = Color3.fromRGB(255, 60, 60),
+    Callback = function(color)
+        highlight.FillColor = color
+    end,
+})
+```
+
+**Step 5. Show progress and status.**
+
+```lua
+local bar = Info:CreateProgressBar({ Name = "Loading", Min = 0, Max = 100 })
+local card = Info:CreateStatusCard({ Title = "Status", Description = "Starting" })
+
+for i = 0, 100, 20 do
+    bar:Set(i)
+    task.wait(0.2)
+end
+card:SetStatus("Ready", Color3.fromRGB(110, 224, 104))
+```
+
+**Step 6. Ask before a dangerous action.**
+
+```lua
+Info:CreateButton({ Name = "Reset", Callback = function()
+    Window:Confirm({
+        Title = "Reset",
+        Message = "Are you sure?",
+        ConfirmText = "Yes",
+        CancelText = "No",
+        OnConfirm = function() bar:Set(0) end,
+    })
+end })
+```
+
+**Step 7. Save the settings.**
+
+```lua
+Info:CreateButton({ Name = "Save", Callback = function() Window:SaveConfig() end })
+Info:CreateButton({ Name = "Load", Callback = function() Window:LoadConfig() end })
+```
+
+> In Gen 3 `SaveConfig` stores **toggles and sliders** (including the three sliders of a color picker) in `BollUI_config.json`. For dropdowns and text fields use profiles with an `Id`.
+
+#### Lock
+
+The menu and the Boll button can be **moved right away**. Lock them with the command below or with the "Lock menu" switch in Settings.
+
+```lua
+Window:Lock()              -- fixed in place
+Window:Unlock()            -- can be moved again
 print(Window:IsLocked())   -- true / false
 ```
 
-### Premium
+#### Premium
 
 A lock covers paid features. Tapping it copies **your** purchase link. No server and no ID lists.
 
@@ -71,7 +161,7 @@ Window:SetPremium({ Unlocked = true })
 
 `Premium = true` works with any element. A buyer can still share the unlocked script, and a lock can be removed by editing a script. So do not put paid code into the free script: leave the `Callback` there empty.
 
-### Tab icons
+#### Tab icons
 
 The icon is picked from the tab name and content, or set as the second argument of `CreateTab`.
 
@@ -91,11 +181,11 @@ The icon is picked from the tab name and content, or set as the second argument 
 | `masks` | emotes, animations, dances |
 | `sword` | combat, weapons |
 
-### Tab groups
+#### Tab groups
 
 Tabs with the same icon are merged into **one button**. Inside it there are text sub-tabs and a purple frame divider. For example, "Emotes", "Animations" and "Dances" become one button. Built-in tabs are never merged.
 
-### Window options
+#### Window options
 
 | Option | What it does |
 |---|---|
@@ -111,7 +201,7 @@ Tabs with the same icon are merged into **one button**. Inside it there are text
 | `Scale, Responsive` | size and screen fitting |
 | `Transparency, Palette, Particles, Images, RPG` | personalization |
 
-### Key system
+#### Key system
 
 ```lua
 local Window = BollUI:CreateWindow({
@@ -141,9 +231,9 @@ if not Window then return end
 
 Checks inside a script can be bypassed by anyone who edits it.
 
-### All commands
+#### All commands
 
-#### Setup and window
+##### Setup and window
 
 | Command | What it does |
 |---|---|
@@ -178,7 +268,7 @@ Checks inside a script can be bypassed by anyone who edits it.
 | `Window:Destroy()` | closes the window for good |
 | `Window:ForceDestroy()` | same as Destroy |
 
-#### Lock
+##### Lock
 
 | Command | What it does |
 |---|---|
@@ -189,7 +279,7 @@ Checks inside a script can be bypassed by anyone who edits it.
 | `Window:LockMenu(reason)` | same as Lock |
 | `Window:UnlockMenu()` | same as Unlock |
 
-#### Tabs and sections
+##### Tabs and sections
 
 | Command | What it does |
 |---|---|
@@ -199,7 +289,7 @@ Checks inside a script can be bypassed by anyone who edits it.
 | `Window:RemoveTab(name)` | removes a tab (built-in ones stay) |
 | `Tab:CreateSection(name, side)` | new section |
 
-#### Elements
+##### Elements
 
 | Command | What it does |
 |---|---|
@@ -211,7 +301,7 @@ Checks inside a script can be bypassed by anyone who edits it.
 | `Section:CreateMultiDropdown({Id, Name, Options, Default, Callback})` | multi choice list |
 | `Section:CreateTextbox({Id, Name, Placeholder, Default, Callback})` | text input |
 | `Section:CreateKeybind({Name, Default, Callback})` | key binding |
-| `Section:CreateColorPicker({Id, Name, Default, Callback})` | color |
+| `Section:CreateColorPicker({Id, Name, Default, Callback})` | color: Hue, Saturation, Brightness sliders |
 | `Section:CreateColorPreset({Id, Name, Presets, Default, Callback})` | ready colors |
 | `Section:CreateButtonGroup({Buttons, Callback})` | row of buttons |
 | `Section:CreateRadioGroup({Id, Options, Default, Callback})` | one of several |
@@ -231,7 +321,7 @@ Checks inside a script can be bypassed by anyone who edits it.
 | `Section:CreateKeybindHint({Name, Key})` | key hint |
 | `Section:CreatePlayerSpectator({Title})` | player list |
 
-#### Themes
+##### Themes
 
 | Command | What it does |
 |---|---|
@@ -252,7 +342,7 @@ Checks inside a script can be bypassed by anyone who edits it.
 | `BollUI:RefreshThemeBindings()` | refreshes bindings |
 | `Window:CreateThemeStudio(section)` | theme picker |
 
-#### Animations
+##### Animations
 
 | Command | What it does |
 |---|---|
@@ -266,7 +356,7 @@ Checks inside a script can be bypassed by anyone who edits it.
 | `BollUI:GetAnimationConfig(category)` | animation details |
 | `Window:CreateMotionStudio(section)` | animation settings panel |
 
-#### Saving and profiles
+##### Saving and profiles
 
 | Command | What it does |
 |---|---|
@@ -291,7 +381,7 @@ Checks inside a script can be bypassed by anyone who edits it.
 | `BollUI:DeletePersistentProfile(name)` | deletes from storage |
 | `BollUI:ListPersistentProfiles()` | stored profiles |
 
-#### Dialogs and commands
+##### Dialogs and commands
 
 | Command | What it does |
 |---|---|
@@ -301,14 +391,14 @@ Checks inside a script can be bypassed by anyone who edits it.
 | `Window:OpenCommandPalette()` | command list |
 | `BollUI:CreateConfirmDialog(window, options)` | dialog for a window |
 
-#### Keys
+##### Keys
 
 | Command | What it does |
 |---|---|
 | `BollUI:CreateKeySystem(settings)` | shows the key window, returns true/false |
 | `BollUI:MakeUserKey(userId, secret)` | personal key |
 
-#### Events and diagnostics
+##### Events and diagnostics
 
 | Command | What it does |
 |---|---|
@@ -326,13 +416,299 @@ Checks inside a script can be bypassed by anyone who edits it.
 | `BollUI:GetPerformanceInfo()` | performance data |
 | `BollUI:Measure(label, callback, ...)` | measures time |
 
+#### Player avatars in a dropdown: `AllowAvatars`
+
+The command lets a `CreateDropdown` list show an avatar next to each nickname. Until you call it, the list looks and works as usual. It needs build `7.21-r12` or newer (the current `Boll_UI_Gen3_v7.21.lua`).
+
+```lua
+dropdown:AllowAvatars()       -- on
+dropdown:AllowAvatars(false)  -- off
+```
+
+Or right at creation:
+
+```lua
+local dropdown = Section:CreateDropdown({
+    Name = "Player",
+    Options = {"nick1", "nick2"},
+    Avatars = true,
+})
+```
+
+**Full example: the list of players on the server.** `Section` is a section made with `Tab:CreateSection(...)`.
+
+```lua
+local Players = game:GetService("Players")
+
+local function getNicks(leaving)
+    local nicks = {}
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= Players.LocalPlayer and player ~= leaving then
+            table.insert(nicks, player.Name)
+        end
+    end
+    table.sort(nicks)
+    return nicks
+end
+
+local selectedNick = nil
+
+local picker = Section:CreateDropdown({
+    Name = "Player",
+    Options = getNicks(),
+    Default = "none",
+    Callback = function(nick)
+        selectedNick = nick
+        print(nick)
+    end,
+})
+
+picker:AllowAvatars()
+
+-- refresh when someone joins or leaves
+Players.PlayerAdded:Connect(function()
+    picker:Refresh(getNicks())
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+    if selectedNick == player.Name then
+        selectedNick = nil
+        picker:Set("none")
+    end
+    picker:Refresh(getNicks(player))
+end)
+```
+
+| In `Options` | Result |
+|---|---|
+| Nickname (`player.Name`) | player's avatar |
+| `DisplayName` | avatar, if only one player has that name |
+| `Name (@nick)` | avatar by nickname |
+| Plain text such as `All` | circle with the first letter |
+
+Nicknames are the safest choice: they never repeat. If your list has its own captions, give the library a `UserId`; when the function returns `nil`, the normal nickname search is used.
+
+```lua
+dropdown:AllowAvatars(true, {
+    GetUserId = function(item)
+        local ids = { ["My friend"] = 1 } -- caption = UserId
+        return ids[item]
+    end,
+})
+```
+
+- `AllowAvatars` exists only on `CreateDropdown`, not on `CreateMultiDropdown`.
+- Send a new list with `dropdown:Refresh(list)`.
+- The selected player is shown as an avatar to the left of the list button.
+
+---
+
+### Boll UI Gen 2 v0.91
+
+A small, beginner-friendly edition in the same pixel style. It has fewer functions than Gen 3, and **this part applies only to Gen 2**.
+
+#### Tutorial: your first Gen 2 hub
+
+**Step 1. Load the library and create a window.**
+
+```lua
+local BollUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Diw-grif/Boll-UI/refs/heads/main/BollUI_Gen2_v0.91.lua"))()
+BollUI:Ignite()
+
+local window = BollUI:CreateWindow({ Name = "My Hub" })
+```
+
+**Step 2. Add a tab and a section.**
+
+```lua
+local tab = window:CreateTab("Visuals", "eye")
+local section = tab:CreateSection("Main")
+```
+
+**Step 3. A button and a toggle.**
+
+```lua
+section:CreateButton({ Name = "Hello", Callback = function()
+    BollUI:Notify("My Hub", "It works!", 3)
+end })
+
+section:CreateToggle({ Id = "MyToggle", Name = "Enabled", Default = false,
+    Callback = function(on) print(on) end })
+```
+
+**Step 4. Pick a color for ESP.** The Gen 2 picker passes `color` and `alpha` (1 = solid).
+
+```lua
+local highlight = Instance.new("Highlight")
+highlight.Parent = game:GetService("Players").LocalPlayer.Character
+
+section:CreateColorPicker({
+    Id = "EspColor",
+    Name = "ESP color",
+    Default = Color3.fromRGB(80, 230, 90),
+    Alpha = 0.5,
+    Callback = function(color, alpha)
+        highlight.FillColor = color
+        highlight.FillTransparency = 1 - alpha
+    end,
+})
+```
+
+**Step 5. Load saved settings.** Put this line at the end of the script, after all elements. Skip it if the player should press the button in Settings.
+
+```lua
+window:LoadConfig()
+```
+
+#### Window options
+
+| Option | What it does |
+|---|---|
+| `Name / Title, Subtitle` | name and subtitle |
+| `Theme` | `Terra`, `Midnight`, `Crimson` |
+| `Language` | `"ru"` (default) or `"en"` |
+| `Premium` | `{ Link, Unlocked }` |
+| `KeySystem, KeySettings` | key system |
+| `Splash, SplashDuration, SplashColor, SplashShade` | signature loading animation (on by default, `Splash = false` turns it off); colors: `red`, `green`, `yellow`, `purple` |
+
+#### Elements
+
+| Command | Notes |
+|---|---|
+| `CreateButton({Name, Callback})` | `:SetText(text)` |
+| `CreateToggle({Name, Default, Callback})` | `:Set(bool)`, `:Get()` |
+| `CreateSlider({Name, Min, Max, Default, Callback})` | `:Set(n)`, `:Get()` |
+| `CreateStepper({Name, Min, Max, Step, Default, Callback})` | plus and minus |
+| `CreateDropdown({Name, Options, Default, Callback})` | `:Set`, `:Get`, `:Refresh(list)`, `:AllowAvatars()` |
+| `CreateMultiDropdown({Name, Options, Default, Callback})` | callback gets a list |
+| `CreateTextbox({Name, Placeholder, Default, Callback})` | `Callback(text, enter)` |
+| `CreateKeybind({Name, Default, Callback})` | `Callback(key)` |
+| `CreateColorPicker({Name, Default, Alpha, Callback})` | `Callback(color, alpha)`; `:Get()`, `:Set(color, alpha)` |
+| `CreateProgressBar({Name, Min, Max, Default, Color})` | `:Set(n)`, `:Get()` |
+| `CreateStatusCard({Title, Description, Color})` | `:SetStatus(text, color)`, `:SetTitle(text)` |
+| `CreateLabel({Text})` | `:Set(text)` |
+| `CreateParagraph({Content})` | `:Set(text)` |
+| `CreateDivider()` | divider |
+
+All commands are called on a section: `section:CreateButton(...)`. `Set` changes the value without calling `Callback`.
+
+Avatars in Gen 2 are found by **nickname** only. For your own captions pass `GetUserId = function(item) ... end` to `CreateDropdown`.
+
+#### Window and tabs
+
+| Command | What it does |
+|---|---|
+| `window:CreateTab(name, icon, {Premium = true})` | new tab |
+| `tab:CreateSection(name, side)` | `"Left"`, `"Right"`, `"Full"` |
+| `window:GetTab(name)` / `window:SelectTab(name)` | find / open |
+| `window:RemoveTab(name)` | `Main` and `Settings` stay |
+| `window:Lock()` / `window:Unlock()` / `window:IsLocked()` | the menu is movable by default |
+| `window:SetScale(1.2)` | 0.7–1.4 |
+| `window:Center()` | back to the center |
+| `window:SetHotkey(Enum.KeyCode.RightShift)` | show key, `RightControl` by default |
+| `window:SetVisible(false)` | hide; the `Boll` button brings it back |
+| `window:Destroy()` / `BollUI:Destroy()` | close for good |
+
+`Main` is created automatically. The gear in the header opens `Settings`: size, lock, theme, language, save and load. Icons: `dashboard`, `terminal`, `eye`, `robot`, `coins`, `gear`, `search`, `chevron`, or an image ID as a string.
+
+#### Themes and colors
+
+```lua
+BollUI:SetTheme("Midnight")
+BollUI:SetColor("Accent", Color3.fromRGB(0, 170, 120))
+
+BollUI:RegisterTheme("Forest", { Background = Color3.fromRGB(20, 40, 28) })
+BollUI:SetTheme("Forest")
+```
+
+Color keys: `Background`, `Panel`, `Panel2`, `Stroke`, `Text`, `Muted`, `Accent`, `Accent2`, `Good`, `Bad`. Missing keys in your theme come from Terra. Register a theme **before** `CreateWindow` to see it in the Settings list. `BollUI:GetThemes()` returns the names.
+
+#### Saving
+
+`window:SaveConfig()` and `window:LoadConfig()` use `BollConfig_<window name>.json`. Saved: toggles, sliders, steppers, lists, text fields, keybinds and colors. Loading runs the callbacks (a keybind is only assigned). Give elements a unique `Id` if names repeat. Your executor must support `writefile` and `readfile`.
+
+#### Language
+
+```lua
+window:SetLanguage("en")
+window:SetLanguage({ ["Speed"] = "Скорость" })  -- your own words
+```
+
+The built-in texts are translated automatically. Your own names need your own table; it works for tabs, sections, buttons, toggles, sliders, steppers, lists, keybinds, color pickers and progress bars.
+
+#### Premium
+
+```lua
+window:SetPremium({ Link = "https://example.com/buy" })
+section:CreateSlider({ Name = "Paid slider", Premium = true })
+local vip = window:CreateTab("VIP", "coins", { Premium = true })
+
+window:SetPremium({ Unlocked = true }) -- only in the script for buyers
+```
+
+Anyone who can edit the script can remove the lock, so keep paid code out of the free script.
+
+#### Key system
+
+```lua
+local window = BollUI:CreateWindow({
+    Name = "My Hub",
+    KeySystem = true,
+    KeySettings = {
+        Key = {"MY-KEY"},
+        KeyLink = "https://example.com/getkey",
+        SaveKey = true,
+        MaxAttempts = 5,
+    },
+})
+if not window then return end
+```
+
+`KeySettings`: `Title`, `Subtitle`, `Note`, `Key`, `UserKeys`, `Secret`, `Validate`, `SaveKey`, `FileName`, `KeyLink`, `MaxAttempts` (same meaning as in Gen 3; there is no `Theme`). `BollUI:MakeUserKey(userId, secret)` makes a personal key, `BollUI:CreateKeySystem(settings)` shows only the key window. The check runs on the player's side and can be bypassed.
+
+#### Not in Gen 2
+
+Picture loading style, built-in Credits / Search / Notifications tabs, profiles, confirmation windows, search and collapsible blocks, button / radio / segmented groups, player spectator, particles, RPG mode, easter egg, events and diagnostics. A script that calls them needs Gen 3.
+
+---
+
+### Useful links
+
+- [Boll UI on GitHub](https://github.com/Diw-grif/Boll-UI)
+- [Luau в документации Roblox](https://create.roblox.com/docs/en-us/luau) — the scripting language
+- [Luau: Getting Started](https://luau.org/getting-started)
+- [Lua 5.1 Reference Manual](https://www.lua.org/manual/5.1/) — Luau is based on it
+- [Color3](https://create.roblox.com/docs/reference/engine/datatypes/Color3) — colors
+- [Highlight](https://create.roblox.com/docs/reference/engine/classes/Highlight) — highlighting objects
+
+#### Tutorials
+
+- [Coding fundamentals](https://create.roblox.com/docs/tutorials/fundamentals/coding-1/coding-fundamentals) — official beginner lessons
+- [Users and players](https://create.roblox.com/docs/players) — players and characters, useful for player pickers
+- [Players](https://create.roblox.com/docs/reference/engine/classes/Players) — the player list service
+- [Scripting Basics](https://devforum.roblox.com/t/scripting-basics-beginner-guide-to-lua-and-roblox/359838) — community guide, unofficial
+- [How to start scripting](https://devforum.roblox.com/t/how-to-start-scripting/1054322) — variables, tables, functions, events; community, unofficial
+- [Lua Scripting Starter Guide](https://devforum.roblox.com/t/lua-scripting-starter-guide/394618) — community, unofficial
+- [How to highlight parts, models, players](https://devforum.roblox.com/t/how-to-highlight-parts-models-players-more/2310607) — Highlight tutorial, unofficial
+
+The Roblox and Luau pages are in English.
+
 ## Русский
 
-Пиксельная UI-библиотека для Roblox в духе Terraria.
+Новое в Gen 3 7.21: ползунки в стиле Terra, премиум-замок, четыре новые иконки, объединение вкладок, аватарки в списках.
 
-Новое: ползунки в стиле Terra, премиум-замок, четыре новые иконки, объединение вкладок.
+Это две отдельные библиотеки. Выбери одну и пользуйся только её частью.
 
-### Быстрый старт
+| | Gen 3 v7.21 | Gen 2 v0.91 |
+|---|---|---|
+| Кому | большие хабы | новичкам и маленьким хабам |
+| Выбор цвета | Hue, Saturation, Brightness | R, G, B, Alpha, HEX |
+| Конфиг хранит | переключатели и ползунки | почти все значения |
+| Кей-система | есть | есть |
+
+### Boll UI Gen 3 v7.21
+
+#### Быстрый старт
 
 ```lua
 local BollUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Diw-grif/Boll-UI/refs/heads/main/Boll_UI_Gen3_v7.21.lua"))()
@@ -341,7 +717,7 @@ BollUI:Ignite()
 local Window = BollUI:CreateWindow({ Name = "Мой хаб" })
 ```
 
-### Пример
+#### Пример
 
 Готовый шаблон для тех, кто не разбирается или кому лень писать самому. Он не обязателен.
 
@@ -362,17 +738,92 @@ Section:CreateSlider({ Id = "MySlider", Name = "Значение", Min = 0, Max 
     Callback = function(value) print(value) end })
 ```
 
-### Блокировка (Lock)
+#### Туториал: первый хаб на Gen 3
 
-Меню и кнопка Boll **по умолчанию закреплены**. Чтобы двигать меню за верхнюю панель, разблокируйте его.
+**Шаг 1. Загрузи библиотеку.**
 
 ```lua
-Window:Unlock()            -- можно двигать
-Window:Lock()              -- снова закрепить
+local BollUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Diw-grif/Boll-UI/refs/heads/main/Boll_UI_Gen3_v7.21.lua"))()
+BollUI:Ignite()
+```
+
+**Шаг 2. Создай окно.**
+
+```lua
+local Window = BollUI:CreateWindow({ Name = "My Hub", Theme = "Terra" })
+```
+
+**Шаг 3. Добавь вкладку и две секции.** Второй аргумент `CreateSection`: `"Left"`, `"Right"` или `"Full"`.
+
+```lua
+local Tab = Window:CreateTab("Visuals", "eye")
+local Colors = Tab:CreateSection("Цвета", "Left")
+local Info = Tab:CreateSection("Информация", "Right")
+```
+
+**Шаг 4. Подсвети персонажа любым цветом.** Выбор цвета в Gen 3 передаёт одно значение, `color`.
+
+```lua
+local Players = game:GetService("Players")
+local highlight = Instance.new("Highlight")
+highlight.Parent = Players.LocalPlayer.Character
+
+Colors:CreateColorPicker({
+    Name = "ESP",
+    Default = Color3.fromRGB(255, 60, 60),
+    Callback = function(color)
+        highlight.FillColor = color
+    end,
+})
+```
+
+**Шаг 5. Покажи прогресс и статус.**
+
+```lua
+local bar = Info:CreateProgressBar({ Name = "Загрузка", Min = 0, Max = 100 })
+local card = Info:CreateStatusCard({ Title = "Статус", Description = "Запуск" })
+
+for i = 0, 100, 20 do
+    bar:Set(i)
+    task.wait(0.2)
+end
+card:SetStatus("Готово", Color3.fromRGB(110, 224, 104))
+```
+
+**Шаг 6. Спроси перед опасным действием.**
+
+```lua
+Info:CreateButton({ Name = "Сброс", Callback = function()
+    Window:Confirm({
+        Title = "Сброс",
+        Message = "Точно?",
+        ConfirmText = "Да",
+        CancelText = "Нет",
+        OnConfirm = function() bar:Set(0) end,
+    })
+end })
+```
+
+**Шаг 7. Сохрани настройки.**
+
+```lua
+Info:CreateButton({ Name = "Сохранить", Callback = function() Window:SaveConfig() end })
+Info:CreateButton({ Name = "Загрузить", Callback = function() Window:LoadConfig() end })
+```
+
+> В Gen 3 `SaveConfig` сохраняет **переключатели и ползунки** (включая три ползунка выбора цвета) в файл `BollUI_config.json`. Для списков и полей ввода используй профили и `Id`.
+
+#### Блокировка (Lock)
+
+Меню и кнопку Boll **можно двигать сразу**. Закрепить их можно командой ниже или переключателем «Закрепить меню» (Lock menu) в настройках.
+
+```lua
+Window:Lock()              -- закрепить
+Window:Unlock()            -- снова можно двигать
 print(Window:IsLocked())   -- true / false
 ```
 
-### Премиум
+#### Премиум
 
 Замок закрывает платные функции. Нажатие на него копирует **твою** ссылку на покупку. Без сервера и списков ID.
 
@@ -395,7 +846,7 @@ Window:SetPremium({ Unlocked = true })
 
 `Premium = true` работает с любым элементом. Открытый скрипт покупатель может переслать другим, а замок можно убрать, отредактировав скрипт. Поэтому не клади платный код в бесплатный скрипт: оставь там `Callback` пустым.
 
-### Иконки вкладок
+#### Иконки вкладок
 
 Иконка подбирается по названию и содержимому вкладки или задаётся вторым аргументом `CreateTab`.
 
@@ -415,11 +866,11 @@ Window:SetPremium({ Unlocked = true })
 | `masks` | эмоции, анимации, танцы |
 | `sword` | бой, оружие |
 
-### Объединение вкладок
+#### Объединение вкладок
 
 Вкладки с одинаковой иконкой собираются в **одну кнопку**. Внутри есть текстовые подвкладки и фиолетовая полоса-рамка. Например, «Эмоции», «Анимации» и «Танцы» станут одной кнопкой. Встроенные вкладки не объединяются.
 
-### Настройки окна
+#### Настройки окна
 
 | Параметр | Что делает |
 |---|---|
@@ -435,7 +886,7 @@ Window:SetPremium({ Unlocked = true })
 | `Scale, Responsive` | размер и подгонка под экран |
 | `Transparency, Palette, Particles, Images, RPG` | персонализация |
 
-### Кей-система
+#### Кей-система
 
 ```lua
 local Window = BollUI:CreateWindow({
@@ -465,9 +916,9 @@ if not Window then return end
 
 Проверку внутри скрипта может обойти тот, кто умеет его менять.
 
-### Все команды
+#### Все команды
 
-#### Запуск и окно
+##### Запуск и окно
 
 | Команда | Что делает |
 |---|---|
@@ -502,7 +953,7 @@ if not Window then return end
 | `Window:Destroy()` | полностью закрывает окно |
 | `Window:ForceDestroy()` | то же, что Destroy |
 
-#### Блокировка
+##### Блокировка
 
 | Команда | Что делает |
 |---|---|
@@ -513,7 +964,7 @@ if not Window then return end
 | `Window:LockMenu(reason)` | то же, что Lock |
 | `Window:UnlockMenu()` | то же, что Unlock |
 
-#### Вкладки и секции
+##### Вкладки и секции
 
 | Команда | Что делает |
 |---|---|
@@ -523,7 +974,7 @@ if not Window then return end
 | `Window:RemoveTab(name)` | удаляет вкладку (встроенные остаются) |
 | `Tab:CreateSection(name, side)` | новая секция |
 
-#### Элементы
+##### Элементы
 
 | Команда | Что делает |
 |---|---|
@@ -535,7 +986,7 @@ if not Window then return end
 | `Section:CreateMultiDropdown({Id, Name, Options, Default, Callback})` | список с несколькими выборами |
 | `Section:CreateTextbox({Id, Name, Placeholder, Default, Callback})` | ввод текста |
 | `Section:CreateKeybind({Name, Default, Callback})` | назначение клавиши |
-| `Section:CreateColorPicker({Id, Name, Default, Callback})` | выбор цвета |
+| `Section:CreateColorPicker({Id, Name, Default, Callback})` | цвет: ползунки Hue, Saturation, Brightness |
 | `Section:CreateColorPreset({Id, Name, Presets, Default, Callback})` | готовые цвета |
 | `Section:CreateButtonGroup({Buttons, Callback})` | группа кнопок |
 | `Section:CreateRadioGroup({Id, Options, Default, Callback})` | один из нескольких |
@@ -555,7 +1006,7 @@ if not Window then return end
 | `Section:CreateKeybindHint({Name, Key})` | подсказка клавиши |
 | `Section:CreatePlayerSpectator({Title})` | список игроков |
 
-#### Темы
+##### Темы
 
 | Команда | Что делает |
 |---|---|
@@ -576,7 +1027,7 @@ if not Window then return end
 | `BollUI:RefreshThemeBindings()` | обновляет привязки |
 | `Window:CreateThemeStudio(section)` | выбор темы |
 
-#### Анимации
+##### Анимации
 
 | Команда | Что делает |
 |---|---|
@@ -590,7 +1041,7 @@ if not Window then return end
 | `BollUI:GetAnimationConfig(category)` | параметры анимации |
 | `Window:CreateMotionStudio(section)` | панель настроек анимаций |
 
-#### Сохранение и профили
+##### Сохранение и профили
 
 | Команда | Что делает |
 |---|---|
@@ -615,7 +1066,7 @@ if not Window then return end
 | `BollUI:DeletePersistentProfile(name)` | удаляет из хранилища |
 | `BollUI:ListPersistentProfiles()` | сохранённые профили |
 
-#### Диалоги и команды
+##### Диалоги и команды
 
 | Команда | Что делает |
 |---|---|
@@ -625,14 +1076,14 @@ if not Window then return end
 | `Window:OpenCommandPalette()` | список команд |
 | `BollUI:CreateConfirmDialog(window, options)` | диалог для окна |
 
-#### Ключи
+##### Ключи
 
 | Команда | Что делает |
 |---|---|
 | `BollUI:CreateKeySystem(settings)` | показывает окно ключа, возвращает true/false |
 | `BollUI:MakeUserKey(userId, secret)` | личный ключ |
 
-#### События и диагностика
+##### События и диагностика
 
 | Команда | Что делает |
 |---|---|
@@ -649,34 +1100,27 @@ if not Window then return end
 | `BollUI:SetPerformanceOptions(options)` | настройки производительности |
 | `BollUI:GetPerformanceInfo()` | данные производительности |
 | `BollUI:Measure(label, callback, ...)` | замеряет время |
----
 
-## 🖼️ Аватарки в выборе игрока — `AllowAvatars`
+#### Аватарки в выборе игрока: `AllowAvatars`
 
-Команда разрешает выпадающему списку (`CreateDropdown`) показывать аватарку рядом с каждым ником. Пока команда не вызвана, список выглядит и работает как обычно.
-
-> Нужен файл `Boll_UI_Gen3_v7.21_avatars.lua` (сборка `7.21-r12`).
-
-### Включить и выключить
+Команда разрешает списку `CreateDropdown` показывать аватарку рядом с каждым ником. Пока она не вызвана, список выглядит и работает как обычно. Нужна сборка `7.21-r12` или новее (текущий `Boll_UI_Gen3_v7.21.lua`).
 
 ```lua
 dropdown:AllowAvatars()       -- включить
 dropdown:AllowAvatars(false)  -- выключить
 ```
 
-Можно включить сразу при создании:
+Или сразу при создании:
 
 ```lua
-local dropdown = section:CreateDropdown({
+local dropdown = Section:CreateDropdown({
     Name = "Игрок",
-    Options = {"ник1", "ник2"},
+    Options = {"nick1", "nick2"},
     Avatars = true,
 })
 ```
 
-### Полный пример: список игроков сервера
-
-`section` — это твоя секция, созданная через `tab:CreateSection(...)`.
+**Полный пример: список игроков сервера.** `Section` — это секция, созданная через `Tab:CreateSection(...)`.
 
 ```lua
 local Players = game:GetService("Players")
@@ -694,13 +1138,13 @@ end
 
 local selectedNick = nil
 
-local picker = section:CreateDropdown({
+local picker = Section:CreateDropdown({
     Name = "Игрок",
     Options = getNicks(),
     Default = "не выбран",
     Callback = function(nick)
         selectedNick = nick
-        print("Выбран игрок:", nick)
+        print(nick)
     end,
 })
 
@@ -720,20 +1164,14 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 ```
 
-### Как определяется аватарка
-
 | Что лежит в `Options` | Результат |
 |---|---|
-| Ник (`player.Name`) | Аватарка игрока |
-| Отображаемое имя (`DisplayName`) | Аватарка, если такое имя на сервере только у одного |
-| Строка вида `Имя (@ник)` | Аватарка по нику |
-| Обычный текст (например, `Все`) | Кружок с первой буквой |
+| Ник (`player.Name`) | аватарка игрока |
+| `DisplayName` | аватарка, если такое имя на сервере только у одного |
+| `Имя (@ник)` | аватарка по нику |
+| Обычный текст, например `Все` | кружок с первой буквой |
 
-Надёжнее всего класть в список ники: они не повторяются.
-
-### Своя логика поиска
-
-Если в списке свои подписи, подскажи библиотеке `UserId`:
+Надёжнее всего класть в список ники: они не повторяются. Если подписи свои, подскажи библиотеке `UserId`; когда функция вернула `nil`, работает обычный поиск по нику.
 
 ```lua
 dropdown:AllowAvatars(true, {
@@ -744,105 +1182,198 @@ dropdown:AllowAvatars(true, {
 })
 ```
 
-Если функция вернула `nil`, сработает обычный поиск по нику.
-
-### Важно
-
-- `AllowAvatars` есть только у `CreateDropdown` (у `CreateMultiDropdown` её нет).
+- `AllowAvatars` есть только у `CreateDropdown`, у `CreateMultiDropdown` её нет.
 - Новый состав списка передавай через `dropdown:Refresh(список)`.
 - Выбранный игрок показывается аватаркой слева от кнопки списка.
-# Boll UI Gen 2 — v0.90
 
-Минималистичное меню для Roblox: одна тема (Terra), вкладки, настройки и кей-система.
+---
 
-## 1. Запуск
+### Boll UI Gen 2 v0.91
+
+Маленькая версия для новичков в том же пиксельном стиле. Функций меньше, чем в Gen 3, и **эта часть относится только к Gen 2**.
+
+#### Туториал: первый хаб на Gen 2
+
+**Шаг 1. Загрузи библиотеку и создай окно.**
 
 ```lua
-local BollUI = loadstring(game:HttpGet("ТВОЯ_ССЫЛКА/BollUI_Gen2_v0.90.lua"))()
+local BollUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Diw-grif/Boll-UI/refs/heads/main/BollUI_Gen2_v0.91.lua"))()
 BollUI:Ignite()
 
-local window = BollUI:CreateWindow({ Name = "Мой хаб" })
-local tab = window:CreateTab("Бой", "terminal")
+local window = BollUI:CreateWindow({ Name = "My Hub" })
+```
+
+**Шаг 2. Добавь вкладку и секцию.**
+
+```lua
+local tab = window:CreateTab("Visuals", "eye")
 local section = tab:CreateSection("Основное")
+```
 
+**Шаг 3. Кнопка и переключатель.**
+
+```lua
 section:CreateButton({ Name = "Привет", Callback = function()
-    BollUI:Notify("Мой хаб", "Работает!")
+    BollUI:Notify("My Hub", "Работает!", 3)
 end })
+
+section:CreateToggle({ Id = "MyToggle", Name = "Включено", Default = false,
+    Callback = function(on) print(on) end })
 ```
 
-Замени `ТВОЯ_ССЫЛКА` на адрес, где лежит файл.
-
-## 2. Вкладки и секции
-
-- Вкладка `Main` создаётся сама: `window:GetTab("Main")`.
-- Настройки открываются шестерёнкой в шапке. Добавить туда своё: `window:GetTab("Settings"):CreateSection("Имя", "Full")`.
-- Секции встают в две колонки. Сторону можно задать: `"Left"`, `"Right"` или `"Full"`.
-- Значки: `dashboard`, `terminal`, `eye`, `robot`, `coins`, `gear`, `search`, `chevron` или ID картинки строкой.
-
-## 3. Элементы
+**Шаг 4. Выбери цвет для ESP.** Выбор цвета в Gen 2 передаёт `color` и `alpha` (1 = непрозрачный).
 
 ```lua
-section:CreateToggle({ Name = "Вкл", Default = false, Callback = function(on) end })
-section:CreateSlider({ Name = "Скорость", Min = 16, Max = 100, Default = 16, Callback = function(v) end })
-section:CreateStepper({ Name = "Шаг", Min = 0, Max = 10, Step = 1, Callback = function(v) end })
-section:CreateDropdown({ Name = "Режим", Options = {"А", "Б"}, Callback = function(v) end })
-section:CreateMultiDropdown({ Name = "Список", Options = {"А", "Б"}, Callback = function(list) end })
-section:CreateTextbox({ Name = "Текст", Placeholder = "...", Callback = function(text) end })
-section:CreateKeybind({ Name = "Клавиша", Default = Enum.KeyCode.F, Callback = function(key) end })
-section:CreateLabel({ Text = "Надпись" })
-section:CreateParagraph({ Content = "Длинный текст" })
-section:CreateDivider()
+local highlight = Instance.new("Highlight")
+highlight.Parent = game:GetService("Players").LocalPlayer.Character
+
+section:CreateColorPicker({
+    Id = "EspColor",
+    Name = "Цвет ESP",
+    Default = Color3.fromRGB(80, 230, 90),
+    Alpha = 0.5,
+    Callback = function(color, alpha)
+        highlight.FillColor = color
+        highlight.FillTransparency = 1 - alpha
+    end,
+})
 ```
 
-### Выбор игрока с аватарками
+**Шаг 5. Загрузи сохранённые настройки.** Поставь строку в конец скрипта, после всех элементов. Можно не ставить, тогда игрок нажмёт кнопку в настройках.
 
 ```lua
-local nicks = {}
-for _, player in ipairs(game:GetService("Players"):GetPlayers()) do
-    table.insert(nicks, player.Name)
-end
-
-local picker = section:CreateDropdown({ Name = "Игрок", Options = nicks, Callback = print })
-picker:AllowAvatars()       -- включить
--- picker:AllowAvatars(false) -- выключить
+window:LoadConfig()
 ```
 
-Обновить список: `picker:Refresh(новыйСписок)`.
+#### Настройки окна
 
-## 4. Кей-система
+| Параметр | Что делает |
+|---|---|
+| `Name / Title, Subtitle` | название и подзаголовок |
+| `Theme` | `Terra`, `Midnight`, `Crimson` |
+| `Language` | `"ru"` (по умолчанию) или `"en"` |
+| `Premium` | `{ Link, Unlocked }` |
+| `KeySystem, KeySettings` | кей-система |
+| `Splash, SplashDuration, SplashColor, SplashShade` | фирменная анимация включения (включена по умолчанию, `Splash = false` выключает); цвета: `red`, `green`, `yellow`, `purple` |
+
+#### Элементы
+
+| Команда | Что важно |
+|---|---|
+| `CreateButton({Name, Callback})` | `:SetText(text)` |
+| `CreateToggle({Name, Default, Callback})` | `:Set(bool)`, `:Get()` |
+| `CreateSlider({Name, Min, Max, Default, Callback})` | `:Set(n)`, `:Get()` |
+| `CreateStepper({Name, Min, Max, Step, Default, Callback})` | плюс и минус |
+| `CreateDropdown({Name, Options, Default, Callback})` | `:Set`, `:Get`, `:Refresh(list)`, `:AllowAvatars()` |
+| `CreateMultiDropdown({Name, Options, Default, Callback})` | в колбэк приходит список |
+| `CreateTextbox({Name, Placeholder, Default, Callback})` | `Callback(text, enter)` |
+| `CreateKeybind({Name, Default, Callback})` | `Callback(key)` |
+| `CreateColorPicker({Name, Default, Alpha, Callback})` | `Callback(color, alpha)`; `:Get()`, `:Set(color, alpha)` |
+| `CreateProgressBar({Name, Min, Max, Default, Color})` | `:Set(n)`, `:Get()` |
+| `CreateStatusCard({Title, Description, Color})` | `:SetStatus(text, color)`, `:SetTitle(text)` |
+| `CreateLabel({Text})` | `:Set(text)` |
+| `CreateParagraph({Content})` | `:Set(text)` |
+| `CreateDivider()` | разделитель |
+
+Все команды вызываются у секции: `section:CreateButton(...)`. `Set` меняет значение и не вызывает `Callback`.
+
+Аватарки в Gen 2 находятся только по **нику**. Для своих подписей передай `GetUserId = function(item) ... end` в `CreateDropdown`.
+
+#### Окно и вкладки
+
+| Команда | Что делает |
+|---|---|
+| `window:CreateTab(name, icon, {Premium = true})` | новая вкладка |
+| `tab:CreateSection(name, side)` | `"Left"`, `"Right"`, `"Full"` |
+| `window:GetTab(name)` / `window:SelectTab(name)` | найти / открыть |
+| `window:RemoveTab(name)` | `Main` и `Settings` остаются |
+| `window:Lock()` / `window:Unlock()` / `window:IsLocked()` | по умолчанию меню можно двигать |
+| `window:SetScale(1.2)` | 0.7–1.4 |
+| `window:Center()` | вернуть в центр |
+| `window:SetHotkey(Enum.KeyCode.RightShift)` | клавиша показа, сначала `RightControl` |
+| `window:SetVisible(false)` | спрятать; вернуть кнопкой `Boll` |
+| `window:Destroy()` / `BollUI:Destroy()` | закрыть совсем |
+
+Вкладка `Main` создаётся сама. Шестерёнка в шапке открывает `Settings`: размер, закрепление, тема, язык, сохранение и загрузка. Значки: `dashboard`, `terminal`, `eye`, `robot`, `coins`, `gear`, `search`, `chevron` или ID картинки строкой.
+
+#### Темы и цвета
+
+```lua
+BollUI:SetTheme("Midnight")
+BollUI:SetColor("Accent", Color3.fromRGB(0, 170, 120))
+
+BollUI:RegisterTheme("Forest", { Background = Color3.fromRGB(20, 40, 28) })
+BollUI:SetTheme("Forest")
+```
+
+Ключи цветов: `Background`, `Panel`, `Panel2`, `Stroke`, `Text`, `Muted`, `Accent`, `Accent2`, `Good`, `Bad`. Чего нет в твоей теме, берётся из Terra. Регистрируй тему **до** `CreateWindow`, чтобы она была в списке настроек. Названия даёт `BollUI:GetThemes()`.
+
+#### Сохранение
+
+`window:SaveConfig()` и `window:LoadConfig()` работают с файлом `BollConfig_<название окна>.json`. Сохраняются переключатели, ползунки, степперы, списки, поля ввода, клавиши и цвета. Загрузка запускает колбэки (клавиша только назначается). Если названия повторяются, задай элементам разные `Id`. Инжектор должен поддерживать `writefile` и `readfile`.
+
+#### Язык
+
+```lua
+window:SetLanguage("en")
+window:SetLanguage({ ["Speed"] = "Скорость" })  -- свои слова
+```
+
+Встроенные тексты переводятся сами. Для своих названий нужна своя таблица; она действует на вкладки, секции, кнопки, переключатели, ползунки, степперы, списки, клавиши, выбор цвета и прогресс.
+
+#### Premium
+
+```lua
+window:SetPremium({ Link = "https://example.com/buy" })
+section:CreateSlider({ Name = "Платный ползунок", Premium = true })
+local vip = window:CreateTab("VIP", "coins", { Premium = true })
+
+window:SetPremium({ Unlocked = true }) -- только в скрипте для купивших
+```
+
+Замок может убрать любой, кто умеет менять скрипт, поэтому не клади платный код в бесплатный скрипт.
+
+#### Кей-система
 
 ```lua
 local window = BollUI:CreateWindow({
-    Name = "Мой хаб",
+    Name = "My Hub",
     KeySystem = true,
     KeySettings = {
-        Key = {"мой-ключ"},
-        KeyLink = "https://example.com/key", -- где взять ключ
+        Key = {"MY-KEY"},
+        KeyLink = "https://example.com/getkey",
         SaveKey = true,
         MaxAttempts = 5,
     },
 })
-if not window then return end -- ключ не принят
+if not window then return end
 ```
 
-Личные ключи по игроку: вместо `Key` укажи `Secret = "секрет"`, а ключ выдавай через `BollUI:MakeUserKey(userId, "секрет")`. Ещё есть `UserKeys = { [userId] = "ключ" }` и своя проверка `Validate = function(key, player) return true end`.
+`KeySettings`: `Title`, `Subtitle`, `Note`, `Key`, `UserKeys`, `Secret`, `Validate`, `SaveKey`, `FileName`, `KeyLink`, `MaxAttempts` (значение как в Gen 3; параметра `Theme` нет). `BollUI:MakeUserKey(userId, secret)` делает личный ключ, `BollUI:CreateKeySystem(settings)` показывает только окно ключа. Проверка идёт на стороне игрока, и её можно обойти.
 
-Проверка ключа идёт на стороне игрока, поэтому опытный человек может её обойти.
+#### Чего нет в Gen 2
 
-## 5. Окно
+Загрузка с картинкой, вкладки Credits / Search / Уведомления, профили, окна подтверждения, поиск и сворачиваемые блоки, группы кнопок / радио / сегменты, наблюдение за игроками, частицы, RPG-режим, пасхалка, события и диагностика. Скрипту с такими командами нужна Gen 3.
 
-| Команда | Что делает |
-|---|---|
-| `window:Unlock()` / `window:Lock()` | разрешить или запретить перетаскивание |
-| `window:SetScale(1.2)` | размер меню (0.7–1.4) |
-| `window:Center()` | вернуть в центр |
-| `window:SetHotkey(Enum.KeyCode.RightShift)` | клавиша показа (сначала `RightControl`) |
-| `window:SelectTab("Бой")` | открыть вкладку |
-| `window:RemoveTab("Бой")` | удалить вкладку |
-| `window:Destroy()` | закрыть меню совсем |
+---
 
-Крестик только прячет меню. Вернуть его можно кнопкой `Boll`.
+### Полезные ссылки
 
-## Чего нет по сравнению с Boll UI
+- [Boll UI на GitHub](https://github.com/Diw-grif/Boll-UI)
+- [Luau в документации Roblox](https://create.roblox.com/docs/en-us/luau) — язык скриптов
+- [Luau: Getting Started](https://luau.org/getting-started)
+- [Lua 5.1 Reference Manual](https://www.lua.org/manual/5.1/) — на нём основан Luau
+- [Color3](https://create.roblox.com/docs/reference/engine/datatypes/Color3) — цвета
+- [Highlight](https://create.roblox.com/docs/reference/engine/classes/Highlight) — подсветка объектов
 
-Других тем, заставки, вкладок Credits, Search и уведомлений, профилей и конфигов, премиум-замков, частиц, радуги, пасхалки, выбора цвета и списка наблюдения за игроками. Скрипт, который вызывает такие функции, нужно поправить.
+#### Туториалы
+
+- [Coding fundamentals](https://create.roblox.com/docs/tutorials/fundamentals/coding-1/coding-fundamentals) — официальные уроки для новичков
+- [Users and players](https://create.roblox.com/docs/players) — игроки и персонажи, пригодится для выбора игрока
+- [Players](https://create.roblox.com/docs/reference/engine/classes/Players) — сервис со списком игроков
+- [Scripting Basics](https://devforum.roblox.com/t/scripting-basics-beginner-guide-to-lua-and-roblox/359838) — гайд от сообщества, неофициальный
+- [How to start scripting](https://devforum.roblox.com/t/how-to-start-scripting/1054322) — переменные, таблицы, функции, события; неофициальный
+- [Lua Scripting Starter Guide](https://devforum.roblox.com/t/lua-scripting-starter-guide/394618) — от сообщества, неофициальный
+- [How to highlight parts, models, players](https://devforum.roblox.com/t/how-to-highlight-parts-models-players-more/2310607) — туториал по подсветке, неофициальный
+
+Страницы Roblox и Luau на английском.
