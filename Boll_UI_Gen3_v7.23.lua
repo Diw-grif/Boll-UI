@@ -8272,7 +8272,8 @@ do
     local STAGES = {"Загрузка", "Анализ", "Подмена", "Запуск", "Отчёт"}
     local RISKS = {"discord%.com/api/webhooks", "discordapp%.com/api/webhooks",
         "api%.telegram%.org", "%.roblosecurity", "getcookie"}
-    -- порядок важен: "arrayfield" содержит "rayfield"
+    -- URL имеет приоритет; если имя библиотеки в URL отсутствует,
+    -- определяем её по характерным API-вызовам/объявлениям в исходном коде.
     local LIBRARIES = {
         {"ArrayField", "arrayfield"}, {"Rayfield", "rayfield"}, {"Rayfield", "sirius%.menu"},
         {"Orion", "orion"}, {"Obsidian", "obsidian"}, {"Linoria", "linoria"}, {"Fluent", "fluent"},
@@ -8281,7 +8282,7 @@ do
     local ADDONS = {"thememanager", "savemanager", "interfacemanager"}
 
     local function detect(url)
-        local u = string.lower(tostring(url))
+        local u = string.lower(tostring(url or ""))
         for _, addon in ipairs(ADDONS) do
             if string.find(u, addon) then return "Addon" end
         end
@@ -8291,17 +8292,49 @@ do
         return nil
     end
 
+    local CODE_SIGNATURES = {
+        ArrayField = {"arrayfield", "createwindow", "createtab", "createtoggle", "createdropdown"},
+        Rayfield = {"rayfield", "createwindow", "createtab", "createtoggle", "createkeybind"},
+        Orion = {"orionlib", "makewindow", "maketab", "addtoggle", "adddropdown"},
+        Obsidian = {"obsidian", "addleftgroupbox", "addrightgroupbox", "addtoggle", "addbutton"},
+        Linoria = {"linoria", "addleftgroupbox", "addrightgroupbox", "addtoggle", "addbutton"},
+        Fluent = {"fluent", "createwindow", "addtab", "addtoggle", "adddropdown"},
+        Kavo = {"kavo", "createlib", "newtab", "newsection", "newtoggle"},
+        WindUI = {"windui", "createwindow", "section", "tab", "colorpicker"},
+        Venyx = {"venyx", "venyx.new", "addpage", "addsection", "addbutton"},
+        Mercury = {"mercury", "mercury:create", "notification", "addtoggle", "adddropdown"},
+        Wizard = {"wizard", "newwindow", "newsection", "createbutton", "createtoggle"},
+    }
+
+    local function detectCode(code)
+        if type(code) ~= "string" or code == "" then return nil end
+        local lower = string.lower(code)
+        local best, bestScore = nil, 0
+        for library, markers in pairs(CODE_SIGNATURES) do
+            local score = 0
+            for _, marker in ipairs(markers) do
+                if string.find(lower, marker, 1, true) then score += 1 end
+            end
+            -- Одного общего метода вроде CreateWindow недостаточно.
+            if score >= 3 and score > bestScore then
+                best, bestScore = library, score
+            end
+        end
+        return best
+    end
+
     local function findLibrary(code)
-        for _, url in string.gmatch(code, "([\"'])(https?://[^\"'\n]-)%1") do
+        -- Сначала ищем имя в URL, как и раньше.
+        for _, url in string.gmatch(code, "[\\"'](https?://[^\\"'\\n]-)[\\"']") do
             local name = detect(url)
             if name and name ~= "Addon" then return name end
         end
-        -- ссылка может собираться из частей: repo .. "Library.lua"
-        for url in string.gmatch(code, "https?://[^%s\"'%)]+") do
+        for url in string.gmatch(code, "https?://[^%s\\"'%)]+") do
             local name = detect(url)
             if name and name ~= "Addon" then return name end
         end
-        return nil
+        -- Если URL не помог, анализируем сам исходник.
+        return detectCode(code)
     end
 
     local function buildShim(library, report)
@@ -9429,12 +9462,16 @@ do
                 local name = detect(url)
                 if name == "Addon" then return "__BollAddon" end
                 if name == report.Library then return "__BollShim" end
-                return game:HttpGet(url, ...)
+                -- Неизвестный URL: загружаем исходник и проверяем уже его содержимое.
+                local body = game:HttpGet(url, ...)
+                if detectCode(body) == report.Library then return "__BollShim" end
+                return body
             end
             environment.loadstring = function(text, ...)
                 if text == "__BollShim" then return function() return shim end end
                 if text == "__BollAddon" then return function() return addon end end
                 if type(text) ~= "string" then return loadstring(text, ...) end
+                if detectCode(text) == report.Library then return function() return shim end end
                 -- каждая часть проверяется так же, как основной код
                 if not options.AllowRisky then
                     local lowered = string.lower(text)
