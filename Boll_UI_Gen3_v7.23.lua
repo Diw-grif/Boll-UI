@@ -8374,9 +8374,14 @@ do
         local function makeWindow(title, keySettings)
             if shared.window then return shared.window end
             exportedBollUI:Ignite()
+            -- пока открыт ввод ключа, таймер ожидания стоит
+            shared.waitingKey = keySettings ~= nil
             local window = exportedBollUI:CreateWindow({Name = tostring(title or library),
                 KeySystem = keySettings ~= nil, KeySettings = keySettings})
+            shared.waitingKey = false
             if not window then error("ключ не принят", 0) end
+            -- окно строится скрытым; заставка живёт в отдельном ScreenGui и видна
+            if not shared.released and window.Gui then window.Gui.Enabled = false end
             shared.window = window
             report.Window = window
             return window
@@ -9373,6 +9378,7 @@ do
             if options.OnStage then task.spawn(options.OnStage, n, STAGES[n]) end
         end
 
+        local release
         local ok, problem = pcall(function()
             stage(1)
             local code = source
@@ -9391,8 +9397,22 @@ do
 
             stage(3)
             report.Library = findLibrary(code)
+            if not report.Library then
+                -- хаб из частей: библиотека может подключаться не в загрузчике
+                local tried = 0
+                for url in string.gmatch(code, "https?://[^%s\"'%)]+") do
+                    if tried >= 10 then break end
+                    tried = tried + 1
+                    local got, part = pcall(game.HttpGet, game, url)
+                    if got then report.Library = findLibrary(part) end
+                    if report.Library then break end
+                end
+            end
             if not report.Library then error("поддерживаемая библиотека не найдена", 0) end
-            local patched = string.gsub(code, "%f[%w_][Gg]ame%s*:%s*HttpGet%a*%s*%(", "__BollGet(")
+            local function patch(text)
+                return (string.gsub(text, "%f[%w_][Gg]ame%s*:%s*HttpGet%a*%s*%(", "__BollGet("))
+            end
+            local patched = patch(code)
             if options.DryRun then return end
 
             stage(4)
@@ -9400,6 +9420,7 @@ do
             if not chunk then error(syntax, 0) end
             local environment = setmetatable({}, {__index = getfenv()})
             local shim, shared = buildShim(report.Library, report)
+            release = function() shared.released = true end
             local addon
             addon = setmetatable({}, {__index = function() return function() return addon end end})
 
@@ -9413,12 +9434,62 @@ do
             environment.loadstring = function(text, ...)
                 if text == "__BollShim" then return function() return shim end end
                 if text == "__BollAddon" then return function() return addon end end
-                return loadstring(text, ...)
+                if type(text) ~= "string" then return loadstring(text, ...) end
+                -- каждая часть проверяется так же, как основной код
+                if not options.AllowRisky then
+                    local lowered = string.lower(text)
+                    for _, pattern in ipairs(RISKS) do
+                        if string.find(lowered, pattern) then
+                            table.insert(report.Warnings, "подозрительная часть не запущена")
+                            return nil, "Boll Swallow: подозрительный код"
+                        end
+                    end
+                end
+                local part, failure = loadstring(patch(text), ...)
+                if part then setfenv(part, environment) end
+                return part, failure
             end
             environment.Options, environment.Toggles = shared.options, shared.toggles
             setfenv(chunk, environment)
-            chunk()
+
+            -- скрипт идёт в своём потоке: бесконечный цикл в конце не вешает Swallow
+            local finished, failure, returned = false, nil, false
+            task.spawn(function()
+                local good, message = pcall(chunk)
+                finished = true
+                if not good then
+                    failure = message
+                    if returned then warn("[Boll Swallow] поздняя ошибка: " .. tostring(message)) end
+                end
+            end)
+
+            local quiet = tonumber(options.Quiet) or 2 -- тишина после конца скрипта
+            local stall = tonumber(options.Stall) or 8 -- тишина, если скрипт ещё крутится
+            local limit = tonumber(options.Timeout) or 40
+            local started, changed, last = os.clock(), os.clock(), ""
+            while true do
+                task.wait(0.1)
+                local now = os.clock()
+                if shared.waitingKey then started, changed = now, now end
+                local state = report.Translated .. ":" .. #report.Tabs .. ":" .. tostring(shared.window ~= nil)
+                if state ~= last then last, changed = state, now end
+                if failure then break end
+                if finished and now - changed >= quiet then break end
+                if shared.window and now - changed >= stall then break end
+                if now - started >= limit then
+                    table.insert(report.Warnings, "скрипт грузится дольше " .. limit .. " с, показываю что есть")
+                    break
+                end
+            end
+            returned = true
+            shared.released = true
+            if failure then error(failure, 0) end
         end)
+
+        -- показываем меню в любом случае, даже после ошибки
+        local window = report.Window
+        if window and window.Gui then window.Gui.Enabled = true end
+        if release then release() end
 
         report.Ok = ok
         if not ok then report.Error = tostring(problem) end
