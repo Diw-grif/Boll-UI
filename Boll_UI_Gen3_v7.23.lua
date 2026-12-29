@@ -2,7 +2,7 @@
     Boll UI v7.23
 ]]
 
-local BOLL_BUILD = "7.23"
+local BOLL_BUILD = "7.23R"
 local previousBollUI
 pcall(function()
     local environment = _G
@@ -8272,8 +8272,7 @@ do
     local STAGES = {"Загрузка", "Анализ", "Подмена", "Запуск", "Отчёт"}
     local RISKS = {"discord%.com/api/webhooks", "discordapp%.com/api/webhooks",
         "api%.telegram%.org", "%.roblosecurity", "getcookie"}
-    -- URL имеет приоритет; если имя библиотеки в URL отсутствует,
-    -- определяем её по характерным API-вызовам/объявлениям в исходном коде.
+    -- порядок важен: "arrayfield" содержит "rayfield"
     local LIBRARIES = {
         {"ArrayField", "arrayfield"}, {"Rayfield", "rayfield"}, {"Rayfield", "sirius%.menu"},
         {"Orion", "orion"}, {"Obsidian", "obsidian"}, {"Linoria", "linoria"}, {"Fluent", "fluent"},
@@ -8282,7 +8281,7 @@ do
     local ADDONS = {"thememanager", "savemanager", "interfacemanager"}
 
     local function detect(url)
-        local u = string.lower(tostring(url or ""))
+        local u = string.lower(tostring(url))
         for _, addon in ipairs(ADDONS) do
             if string.find(u, addon) then return "Addon" end
         end
@@ -8292,49 +8291,72 @@ do
         return nil
     end
 
-    local CODE_SIGNATURES = {
-        ArrayField = {"arrayfield", "createwindow", "createtab", "createtoggle", "createdropdown"},
-        Rayfield = {"rayfield", "createwindow", "createtab", "createtoggle", "createkeybind"},
-        Orion = {"orionlib", "makewindow", "maketab", "addtoggle", "adddropdown"},
-        Obsidian = {"obsidian", "addleftgroupbox", "addrightgroupbox", "addtoggle", "addbutton"},
-        Linoria = {"linoria", "addleftgroupbox", "addrightgroupbox", "addtoggle", "addbutton"},
-        Fluent = {"fluent", "createwindow", "addtab", "addtoggle", "adddropdown"},
-        Kavo = {"kavo", "createlib", "newtab", "newsection", "newtoggle"},
-        WindUI = {"windui", "createwindow", "section", "tab", "colorpicker"},
-        Venyx = {"venyx", "venyx.new", "addpage", "addsection", "addbutton"},
-        Mercury = {"mercury", "mercury:create", "notification", "addtoggle", "adddropdown"},
-        Wizard = {"wizard", "newwindow", "newsection", "createbutton", "createtoggle"},
-    }
-
-    local function detectCode(code)
-        if type(code) ~= "string" or code == "" then return nil end
-        local lower = string.lower(code)
-        local best, bestScore = nil, 0
-        for library, markers in pairs(CODE_SIGNATURES) do
-            local score = 0
-            for _, marker in ipairs(markers) do
-                if string.find(lower, marker, 1, true) then score += 1 end
-            end
-            -- Одного общего метода вроде CreateWindow недостаточно.
-            if score >= 3 and score > bestScore then
-                best, bestScore = library, score
-            end
+    local function findLibrary(code)
+        for _, url in string.gmatch(code, "([\"'])(https?://[^\"'\n]-)%1") do
+            local name = detect(url)
+            if name and name ~= "Addon" then return name end
         end
-        return best
+        -- ссылка может собираться из частей: repo .. "Library.lua"
+        for url in string.gmatch(code, "https?://[^%s\"'%)]+") do
+            local name = detect(url)
+            if name and name ~= "Addon" then return name end
+        end
+        return nil
     end
 
-    local function findLibrary(code)
-        -- Сначала ищем имя в URL, как и раньше.
-        for _, url in string.gmatch(code, "[\\"'](https?://[^\\"'\\n]-)[\\"']") do
-            local name = detect(url)
-            if name and name ~= "Addon" then return name end
+    -- признаки по командам, которые вызывает сам хаб; сверху самые точные
+    -- внутри одной строки должны совпасть все шаблоны
+    local USAGE = {
+        {"ArrayField", "arrayfield"},
+        {"Kavo", "%.createlib%s*%("},
+        {"Orion", ":makewindow%s*[%(%{]"}, {"Orion", ":maketab%s*[%(%{]"},
+        {"Obsidian", ":add%a-groupbox%s*%(", "enablesidebarresize"},
+        {"Obsidian", ":add%a-groupbox%s*%(", "notifyside"},
+        {"Obsidian", ":add%a-groupbox%s*%(", "setcornerradius"},
+        {"Linoria", ":add%a-groupbox%s*%("}, {"Linoria", ":add%a-tabbox%s*%("},
+        {"Venyx", ":addpage%s*%(", ":addsection%s*%("},
+        {"Wizard", ":newwindow%s*%(", ":newsection%s*%("},
+        {"Mercury", "startingstate"},
+        {"Rayfield", "loadingtitle"}, {"Rayfield", "configurationsaving"},
+        {"Rayfield", ":createtab%s*%(", ":createtoggle%s*%("},
+        {"Rayfield", ":createtab%s*%(", ":createbutton%s*%("},
+        {"Fluent", "tabwidth"}, {"Fluent", ":addtab%s*%(?%s*{", "subtitle"},
+        {"WindUI", "windui"}, {"WindUI", ":tab%s*%(?%s*{", ":section%s*%(?%s*{"},
+    }
+    local function matchRules(rules, text)
+        for _, rule in ipairs(rules) do
+            local all = true
+            for i = 2, #rule do
+                if not string.find(text, rule[i]) then all = false break end
+            end
+            if all then return rule[1] end
         end
-        for url in string.gmatch(code, "https?://[^%s\\"'%)]+") do
-            local name = detect(url)
-            if name and name ~= "Addon" then return name end
+        return nil
+    end
+    local function detectUsage(code)
+        return matchRules(USAGE, string.lower(code))
+    end
+
+    -- признаки скачанного файла самой библиотеки
+    local SOURCES = {
+        {"ArrayField", "arrayfield"}, {"Rayfield", "rayfield"}, {"Obsidian", "obsidian"},
+        {"Linoria", "addleftgroupbox"}, {"Orion", "orionlib"}, {"Orion", "makewindow"},
+        {"WindUI", "windui"}, {"Fluent", "fluent"}, {"Kavo", "kavo"}, {"Kavo", "createlib"},
+        {"Venyx", "venyx"}, {"Venyx", "addpage", "addsection"}, {"Mercury", "mercury"},
+        {"Wizard", "newwindow", "newsection"},
+    }
+    -- библиотека = сама объявляет создание окна и строит ScreenGui; обычная часть хаба так не делает
+    local function detectSource(body)
+        local text = string.lower(body)
+        if not string.find(text, "screengui") then return nil end
+        for _, name in ipairs({"createwindow", "makewindow", "createlib", "newwindow", "addpage", "create"}) do
+            if string.find(text, "[%.:]" .. name .. "%s*%(%s*[%w_,%s%.]*%)")
+                and string.find(text, "function%s+[%w_%.]-[%.:]" .. name .. "%s*%(")
+                or string.find(text, "%f[%w_]" .. name .. "%s*=%s*function") then
+                return matchRules(SOURCES, text)
+            end
         end
-        -- Если URL не помог, анализируем сам исходник.
-        return detectCode(code)
+        return nil
     end
 
     local function buildShim(library, report)
@@ -9437,11 +9459,17 @@ do
                     if tried >= 10 then break end
                     tried = tried + 1
                     local got, part = pcall(game.HttpGet, game, url)
-                    if got then report.Library = findLibrary(part) end
+                    if got then
+                        report.Library = detectSource(part) or findLibrary(part) or detectUsage(part)
+                    end
                     if report.Library then break end
                 end
             end
-            if not report.Library then error("поддерживаемая библиотека не найдена", 0) end
+            -- в ссылках имени нет: узнаём библиотеку по командам в коде
+            report.Library = report.Library or detectUsage(code)
+            if not report.Library then
+                error("библиотеку не удалось узнать ни по ссылке, ни по коду", 0)
+            end
             local function patch(text)
                 return (string.gsub(text, "%f[%w_][Gg]ame%s*:%s*HttpGet%a*%s*%(", "__BollGet("))
             end
@@ -9462,16 +9490,15 @@ do
                 local name = detect(url)
                 if name == "Addon" then return "__BollAddon" end
                 if name == report.Library then return "__BollShim" end
-                -- Неизвестный URL: загружаем исходник и проверяем уже его содержимое.
+                -- имени в ссылке нет: проверяем, что внутри файла
                 local body = game:HttpGet(url, ...)
-                if detectCode(body) == report.Library then return "__BollShim" end
+                if detectSource(body) then return "__BollShim" end
                 return body
             end
             environment.loadstring = function(text, ...)
                 if text == "__BollShim" then return function() return shim end end
                 if text == "__BollAddon" then return function() return addon end end
                 if type(text) ~= "string" then return loadstring(text, ...) end
-                if detectCode(text) == report.Library then return function() return shim end end
                 -- каждая часть проверяется так же, как основной код
                 if not options.AllowRisky then
                     local lowered = string.lower(text)
@@ -9521,6 +9548,10 @@ do
             returned = true
             shared.released = true
             if failure then error(failure, 0) end
+            if finished and not shared.window then
+                table.insert(report.Warnings, "меню не создано через переходник (" .. report.Library
+                    .. "): возможно, библиотека вшита в скрипт или зашифрована")
+            end
         end)
 
         -- показываем меню в любом случае, даже после ошибки
