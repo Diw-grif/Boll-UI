@@ -527,7 +527,7 @@ function BollUI:Notify(title, message, duration, options)
     local entry = {Text = tostring(title or "Boll UI") .. ": " .. tostring(message or "")}
     table.insert(self._history, entry)
     if #self._history > 30 then table.remove(self._history, 1) end
-    task.delay(40, function()
+    task.delay(20, function()
         local index = table.find(self._history or {}, entry)
         if index then
             table.remove(self._history, index)
@@ -2593,7 +2593,15 @@ function BollUI:CreateWindow(options)
                 frame.Visible = found
             end
         end)
-        navButton.LayoutOrder = tabName == "Main" and 1 or (tabName == "Credits" and 1000 or 2)
+        local builtinOrder = {Main = 1, Settings = 2, Notifications = 3}
+        navButton.LayoutOrder = builtinOrder[tabName] or (tabName == "Credits" and 1000 or 20)
+        if not builtinOrder[tabName] and not self._divider then
+            self._divider = make("Frame", {Name = "BuiltinDivider", BackgroundColor3 = t.Accent2,
+                BackgroundTransparency = 0.25, BorderSizePixel = 0, Size = UDim2.new(1, -12, 0, 2),
+                LayoutOrder = 10}, self.Nav)
+            make("UIGradient", {Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1),
+                NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1)})}, self._divider)
+        end
         self.Tabs[tabName] = tabObject
         self:SetTabPosition(self.TabPosition)
         if not self.ActiveTab then self:SelectTab(tabName) end
@@ -2608,6 +2616,11 @@ function BollUI:CreateWindow(options)
         if not chosen then return false, "Use \"Left\", \"Top\" or \"Bottom\"" end
         self.TabPosition = chosen
         local side = chosen == "Left"
+        if self._divider then
+            self._divider.Size = side and UDim2.new(1, -12, 0, 2) or UDim2.fromOffset(2, 32)
+            local gradient = self._divider:FindFirstChildOfClass("UIGradient")
+            if gradient then gradient.Rotation = side and 0 or 90 end
+        end
         if side then
             nav.Position, nav.Size = UDim2.fromOffset(0, 54), UDim2.new(0, 156, 1, -82)
             content.Position, content.Size = UDim2.fromOffset(156, 54), UDim2.new(1, -156, 1, -82)
@@ -8315,7 +8328,7 @@ do
             return setmetatable(object, {__index = function(_, key)
                 if type(key) ~= "string" then return nil end
                 local resolve = shared.alias
-                local found = resolve and resolve(object, key)
+                local found = resolve and resolve(object, key, kind)
                 if found then return found end
                 return dummy(kind .. ":" .. key)
             end})
@@ -8324,8 +8337,27 @@ do
             if not table.find(report.Warnings, text) then table.insert(report.Warnings, text) end
         end
         local function count() report.Translated = report.Translated + 1 end
+        -- что получилось в каждой вкладке
+        local function tabInfo(holder)
+            local name = holder and holder.tab and holder.tab.Name
+            if not name then return nil end
+            for _, info in ipairs(report.Tabs) do
+                if info.Name == name then return info end
+            end
+            local info = {Name = name, Count = 0, Types = {}}
+            table.insert(report.Tabs, info)
+            return info
+        end
         local function call(callback, ...)
-            if type(callback) == "function" then task.spawn(callback, ...) end
+            if type(callback) ~= "function" then return end
+            local args = table.pack(...)
+            task.spawn(function()
+                local ok, problem = pcall(callback, table.unpack(args, 1, args.n))
+                if not ok then
+                    warning("ошибка в функции скрипта: " .. tostring(problem))
+                    warn("[Boll Swallow] ошибка в функции скрипта: " .. tostring(problem))
+                end
+            end)
         end
         local function first(...)
             local values = table.pack(...)
@@ -8355,6 +8387,7 @@ do
             local window = shared.window or makeWindow(library)
             local tab = window:CreateTab(tostring(name or "Main"), type(icon) == "string" and icon or nil)
             local holder = {tab = tab, current = nil}
+            tabInfo(holder)
             function holder.get()
                 holder.current = holder.current or tab:CreateSection("Основное", "Full")
                 return holder.current
@@ -8414,6 +8447,11 @@ do
 
         local function register(e, id, holder)
             e.holder = holder
+            local info = tabInfo(holder)
+            if info then
+                info.Count = info.Count + 1
+                info.Types[e.object.Type] = (info.Types[e.object.Type] or 0) + 1
+            end
             if id ~= nil then
                 shared.flags[id] = e.object
                 if e.object.Type == "Toggle" then shared.toggles[id] = e.object
@@ -8453,7 +8491,12 @@ do
         function build.slider(holder, name, min, max, default, step, callback, id)
             min, max = tonumber(min) or 0, tonumber(max) or 100
             if max < min then min, max = max, min end
-            step = tonumber(step) or 1
+            step = tonumber(step)
+            if not step then
+                local start = tonumber(default) or min
+                local whole = min % 1 == 0 and max % 1 == 0 and start % 1 == 0
+                step = (whole and max - min > 2) and 1 or 0.01
+            end
             if step <= 0 then step = 1 end
             local function snap(v)
                 return math.clamp(min + math.floor((v - min) / step + 0.5) * step, min, max)
@@ -8787,9 +8830,38 @@ do
             return target
         end
 
-        function shared.alias(object, key)
-            local holder = holders[object]
-            if not holder or not kindOf(key) then return nil end
+        local TAB_CALLS = {addtab = true, createtab = true, newtab = true, maketab = true, tab = true,
+            addpage = true, createpage = true, newpage = true, page = true}
+        local SECTION_CALLS = {addsection = true, createsection = true, newsection = true, section = true,
+            addgroupbox = true, addleftgroupbox = true, addrightgroupbox = true, groupbox = true,
+            addcategory = true, createcategory = true, category = true, addgroup = true,
+            addfolder = true, createfolder = true, folder = true}
+        local TABBOX_CALLS = {addtabbox = true, addlefttabbox = true, addrighttabbox = true, tabbox = true}
+
+        local function anyTab(name, icon)
+            if type(name) == "table" then icon = first(name.Icon, name.icon, icon) end
+            local holder = makeTab(caption(name), icon)
+            return safe(sectionMethods({}, holder, {}), "Tab")
+        end
+        local function anySection(holder, title)
+            local section = holder.new(caption(title))
+            local bound = {tab = holder.tab, new = holder.new, get = function() return section end}
+            return safe(sectionMethods({}, bound, {}), "Section")
+        end
+
+        function shared.alias(object, key, kind)
+            local holder, lower = holders[object], string.lower(key)
+            if kind == "Window" and TAB_CALLS[lower] then
+                return function(_, ...) return anyTab(...) end
+            end
+            if not holder then return nil end
+            if SECTION_CALLS[lower] or (kind == "Tabbox" and TAB_CALLS[lower]) then
+                return function(_, title) return anySection(holder, title) end
+            end
+            if TABBOX_CALLS[lower] then
+                return function() return safe(sectionMethods({}, holder, {}), "Tabbox") end
+            end
+            if not kindOf(key) then return nil end
             return function(_, ...) return invoke(key, holder, nil, nil, table.pack(...)) end
         end
 
@@ -8887,7 +8959,7 @@ do
                 AddButton = function(h, o) return build.button(h, o.Title, o.Callback) end,
                 AddToggle = function(h, id, o) return build.toggle(h, o.Title, o.Default, o.Callback, id) end,
                 AddSlider = function(h, id, o)
-                    local step = o.Rounding and 10 ^ -o.Rounding or 1
+                    local step = o.Rounding and 10 ^ -o.Rounding or nil
                     return build.slider(h, o.Title, o.Min, o.Max, o.Default, step, o.Callback, id)
                 end,
                 AddDropdown = function(h, id, o)
@@ -8943,7 +9015,7 @@ do
                     if type(o) == "number" then -- AddSlider(name, min, max, default, callback)
                         o = {Min = o, Max = max, Default = default, Callback = callback}
                     end
-                    local step = o.Rounding and 10 ^ -o.Rounding or 1
+                    local step = o.Rounding and 10 ^ -o.Rounding or nil
                     return build.slider(h, o.Text or id, o.Min, o.Max, o.Default, step, o.Callback, id)
                 end,
                 AddKeybind = function(h, id, o)
@@ -9004,8 +9076,10 @@ do
                         local function tabbox()
                             return safe({AddTab = group}, "Tabbox")
                         end
-                        return safe({AddLeftGroupbox = group, AddRightGroupbox = group,
-                            AddLeftTabbox = tabbox, AddRightTabbox = tabbox}, "Tab")
+                        local object = {AddLeftGroupbox = group, AddRightGroupbox = group,
+                            AddLeftTabbox = tabbox, AddRightTabbox = tabbox}
+                        holders[object] = holder
+                        return safe(object, "Tab")
                     end,
                     AddKeyTab = function() error("кей-вкладка Obsidian не поддерживается", 0) end,
                 }, "Window")
@@ -9060,10 +9134,12 @@ do
                 makeWindow(title)
                 return safe({NewTab = function(_, name)
                     local holder = makeTab(name)
-                    return safe({NewSection = function(_, title2)
+                    local object = {NewSection = function(_, title2)
                         holder.new(caption(title2))
                         return safe(sectionMethods({}, holder, names, shapes), "Section")
-                    end}, "Tab")
+                    end}
+                    holders[object] = holder
+                    return safe(object, "Tab")
                 end}, "Window")
             end
             lib.ToggleUI = function()
@@ -9182,11 +9258,13 @@ do
                 ui.addPage = function(_, p, icon)
                     if type(p) == "table" then p = p.title end
                     local holder = makeTab(p, icon)
-                    return safe({addSection = function(_, s)
+                    local object = {addSection = function(_, s)
                         if type(s) == "table" then s = s.title end
                         holder.new(s)
                         return safe(sectionMethods({}, holder, names), "Section")
-                    end}, "Page")
+                    end}
+                    holders[object] = holder
+                    return safe(object, "Page")
                 end
                 ui.Notify = function(_, t, text)
                     if type(t) == "table" then t, text = t.title, t.text end
@@ -9287,7 +9365,7 @@ do
 
     function exportedBollUI:Swallow(source, options)
         options = options or {}
-        local report = {Ok = false, Stage = 1, Translated = 0, Missing = {}, Warnings = {}}
+        local report = {Ok = false, Stage = 1, Translated = 0, Missing = {}, Warnings = {}, Tabs = {}}
 
         local function stage(n)
             report.Stage = n
@@ -9360,6 +9438,12 @@ do
         end
         local failedAt = report.Stage
         stage(5)
+        for _, info in ipairs(report.Tabs) do
+            local parts = {}
+            for kind, amount in pairs(info.Types) do table.insert(parts, kind .. " " .. amount) end
+            print("[Boll Swallow] вкладка " .. info.Name .. ": "
+                .. (info.Count > 0 and table.concat(parts, ", ") or "пусто"))
+        end
         if not ok then report.Stage = failedAt end
         for _, text in ipairs(report.Warnings) do warn("[Boll Swallow] " .. text) end
         if #report.Missing > 0 then
@@ -9367,8 +9451,12 @@ do
         end
         if not ok then warn("[Boll Swallow] " .. report.Error) end
         pcall(function()
+            -- без окна сообщение негде показать: открываем пустое меню с ошибкой
+            if not ok and not report.Window then
+                exportedBollUI:CreateWindow({Name = "Swallow"})
+            end
             exportedBollUI:Notify("Swallow", ok and ("Переведено элементов: " .. report.Translated)
-                or ("Ошибка на этапе " .. failedAt .. ": " .. report.Error), 6)
+                or ("Ошибка на этапе " .. failedAt .. ": " .. report.Error), ok and 6 or 20)
         end)
         return report
     end
