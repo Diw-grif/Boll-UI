@@ -8314,6 +8314,9 @@ do
         local function safe(object, kind)
             return setmetatable(object, {__index = function(_, key)
                 if type(key) ~= "string" then return nil end
+                local resolve = shared.alias
+                local found = resolve and resolve(object, key)
+                if found then return found end
                 return dummy(kind .. ":" .. key)
             end})
         end
@@ -8656,6 +8659,12 @@ do
         end
 
         local function notify(title, content, duration)
+            if type(title) == "table" then
+                local o = title
+                title = first(o.Title, o.Name, o.title)
+                content = first(o.Content, o.Description, o.Text, o.Desc, o.text, content)
+                duration = first(o.Duration, o.Time, duration)
+            end
             exportedBollUI:Notify(tostring(title or library), tostring(content or ""), tonumber(duration) or 5)
         end
         local function destroy()
@@ -8665,11 +8674,123 @@ do
         ---------------------------------------------------------------- названия команд каждой библиотеки
         local adapters = {}
 
-        local function sectionMethods(target, holder, names)
+        -- гибкие вызовы: любая форма аргументов у любой библиотеки
+        local holders = {}
+        local KINDS = {button = "button", toggle = "toggle", checkbox = "toggle", slider = "slider",
+            input = "textbox", textbox = "textbox", box = "textbox", dropdown = "dropdown",
+            keybind = "keybind", bind = "keybind", keypicker = "keybind", colorpicker = "color",
+            label = "label", paragraph = "paragraph", divider = "divider"}
+        local function kindOf(name)
+            local lower = string.lower(name)
+            return KINDS[lower] or KINDS[(string.gsub(lower, "^add", ""))]
+                or KINDS[(string.gsub(lower, "^create", ""))] or KINDS[(string.gsub(lower, "^new", ""))]
+        end
+        local function caption(value)
+            if type(value) == "table" then
+                return first(value.Title, value.Name, value.Text, value.title, value.name, value.text)
+            end
+            return value
+        end
+
+        local function universal(kind, holder, args)
+            local o, texts, numbers, flag, callback, extra, list = {}, {}, {}, nil, nil, nil, nil
+            for i = 1, args.n do
+                local v = args[i]
+                if type(v) == "string" then table.insert(texts, v)
+                elseif type(v) == "number" then table.insert(numbers, v)
+                elseif type(v) == "boolean" then flag = v
+                elseif type(v) == "function" then callback = callback or v
+                elseif type(v) == "table" and v[1] ~= nil then list = v
+                elseif type(v) == "table" and caption(v) == nil and kind == "color" then extra = v
+                elseif type(v) == "table" then
+                    for key, item in pairs(v) do
+                        if type(key) == "string" then o[string.lower(key)] = item end
+                    end
+                    if next(v) == nil then list = v end
+                elseif v ~= nil then extra = v end
+            end
+            local value, range = o.value, o.range
+            if type(value) == "table" and (value.Min or value.Max) then range, value = value, value.Default end
+            local name = first(o.text, o.title, o.name, texts[1])
+            local id = o.flag
+            if id == nil and type(args[1]) == "string" and type(args[2]) == "table" then id = args[1] end
+            local default = first(o.default, o.currentvalue, value, o.state, o.startingstate, flag)
+            callback = first(o.callback, o.func, o["function"], callback)
+            if kind == "button" then return build.button(holder, name, callback) end
+            if kind == "toggle" then return build.toggle(holder, name, default, callback, id) end
+            if kind == "slider" then
+                local min = first(o.min, o.minimum, range and (range.Min or range[1]), numbers[1])
+                local max = first(o.max, o.maximum, range and (range.Max or range[2]), numbers[2])
+                local step = first(o.increment, o.step, o.rounding and 10 ^ -o.rounding, o.precise and 0.01)
+                return build.slider(holder, name, min, max, first(default, numbers[3]), step, callback, id)
+            end
+            if kind == "textbox" then
+                return build.textbox(holder, name, first(default, texts[2]), first(o.placeholder, o.placeholdertext),
+                    callback, o.removetextafterfocuslost or o.textdisappear, id)
+            end
+            if kind == "dropdown" then
+                local shape = (o.multi or o.multipleoptions) and "list" or "single"
+                return build.dropdown(holder, name, first(o.values, o.options, o.items, o.list, list),
+                    first(o.currentoption, default, texts[2]), shape, callback, id)
+            end
+            if kind == "keybind" then
+                return build.keybind(holder, name,
+                    first(o.currentkeybind, o.keybind, o.key, default, extra, texts[2]),
+                    function(_, key) call(callback, key) end, o.changedcallback, id)
+            end
+            if kind == "color" then
+                return build.color(holder, name, first(o.color, default, extra), callback, id)
+            end
+            if kind == "paragraph" then
+                return build.paragraph(holder, name, first(o.content, o.desc, o.description, texts[2]))
+            end
+            if kind == "label" then return build.label(holder, name, id) end
+            return build.divider(holder)
+        end
+
+        -- ожидаемая форма вызова: "t" таблица, "st" имя и таблица, число — место callback
+        local function matches(shape, args)
+            if shape == nil then return true end
+            if shape == "t" then return type(args[1]) == "table" end
+            if type(args[1]) == "table" then return false end
+            if shape == "st" then return args[2] == nil or type(args[2]) == "table" end
+            for i = 1, args.n do
+                if type(args[i]) == "function" and i ~= shape then return false end
+                if type(args[i]) == "table" and i == 2 then return false end
+            end
+            return true
+        end
+
+        local function invoke(name, holder, method, shape, args)
+            local kind = kindOf(name)
+            if method and (not kind or matches(shape, args)) then
+                local ok, result = pcall(method, holder, table.unpack(args, 1, args.n))
+                if ok then return result end
+                if not kind then
+                    warning(name .. ": " .. tostring(result))
+                    return dummy(name)
+                end
+            end
+            local ok, result = pcall(universal, kind, holder, args)
+            if ok then return result end
+            warning(name .. ": " .. tostring(result))
+            return dummy(name)
+        end
+
+        local function sectionMethods(target, holder, names, shapes)
+            holders[target] = holder
             for name, method in pairs(names) do
-                target[name] = function(_, ...) return method(holder, ...) end
+                target[name] = function(_, ...)
+                    return invoke(name, holder, method, shapes and shapes[name], table.pack(...))
+                end
             end
             return target
+        end
+
+        function shared.alias(object, key)
+            local holder = holders[object]
+            if not holder or not kindOf(key) then return nil end
+            return function(_, ...) return invoke(key, holder, nil, nil, table.pack(...)) end
         end
 
         -- Rayfield, ArrayField и Orion
@@ -8715,6 +8836,10 @@ do
                 CreateColorPicker = elements.color, CreateLabel = elements.label,
                 CreateParagraph = elements.paragraph, CreateDivider = elements.divider,
             }
+            local shapes = orion and {AddButton = "t", AddToggle = "t", AddSlider = "t", AddTextbox = "t",
+                AddDropdown = "t", AddBind = "t", AddColorpicker = "t"}
+                or {CreateButton = "t", CreateToggle = "t", CreateSlider = "t", CreateInput = "t",
+                    CreateDropdown = "t", CreateKeybind = "t", CreateColorPicker = "t"}
             local function createWindow(_, o)
                 o = o or {}
                 local keys
@@ -8729,11 +8854,11 @@ do
                 local window = {}
                 window[orion and "MakeTab" or "CreateTab"] = function(_, tab, icon)
                     local holder = makeTab(type(tab) == "table" and tab.Name or tab, icon)
-                    local adapter = sectionMethods({}, holder, names)
+                    local adapter = sectionMethods({}, holder, names, shapes)
                     adapter[orion and "AddSection" or "CreateSection"] = function(_, title)
                         if type(title) == "table" then title = title.Name end
                         holder.new(title)
-                        local section = sectionMethods({Set = function() end}, holder, names)
+                        local section = sectionMethods({Set = function() end}, holder, names, shapes)
                         return safe(section, "Section")
                     end
                     return safe(adapter, "Tab")
@@ -8742,11 +8867,11 @@ do
             end
             if orion then
                 lib.MakeWindow = createWindow
-                lib.MakeNotification = function(_, o) notify(o.Name, o.Content, o.Time) end
+                lib.MakeNotification = function(_, ...) notify(...) end
                 lib.Init = function() end
             else
                 lib.CreateWindow = createWindow
-                lib.Notify = function(_, o) notify(o.Title, o.Content, o.Duration) end
+                lib.Notify = function(_, ...) notify(...) end
                 lib.LoadConfiguration = function() warning("конфиг Rayfield не переносится") end
             end
             lib.Destroy = destroy
@@ -8777,15 +8902,17 @@ do
                 AddColorpicker = function(h, id, o) return build.color(h, o.Title, o.Default, o.Callback, id) end,
                 AddParagraph = function(h, o) return build.paragraph(h, o.Title, o.Content) end,
             }
+            local shapes = {AddButton = "t", AddParagraph = "t", AddToggle = "st", AddSlider = "st",
+                AddDropdown = "st", AddInput = "st", AddKeybind = "st", AddColorpicker = "st"}
             lib.CreateWindow = function(_, o)
-                makeWindow(o and o.Title)
+                makeWindow(caption(o))
                 return safe({
                     AddTab = function(_, t)
-                        local holder = makeTab(t.Title, t.Icon)
-                        local tab = sectionMethods({}, holder, names)
+                        local holder = makeTab(caption(t), type(t) == "table" and t.Icon or nil)
+                        local tab = sectionMethods({}, holder, names, shapes)
                         tab.AddSection = function(_, title)
-                            holder.new(title)
-                            return safe(sectionMethods({}, holder, names), "Section")
+                            holder.new(caption(title))
+                            return safe(sectionMethods({}, holder, names, shapes), "Section")
                         end
                         return safe(tab, "Tab")
                     end,
@@ -8793,7 +8920,7 @@ do
                     Dialog = function() warning("диалоги Fluent не переносятся") end,
                 }, "Window")
             end
-            lib.Notify = function(_, o) notify(o.Title, o.Content, o.Duration) end
+            lib.Notify = function(_, ...) notify(...) end
             lib.Destroy = destroy
             return safe(lib, library)
         end
@@ -8812,11 +8939,23 @@ do
                     if type(a) == "table" then a, b = a.Text, a.Func end
                     return build.button(h, a, b)
                 end,
-                AddSlider = function(h, id, o)
+                AddSlider = function(h, id, o, max, default, callback)
+                    if type(o) == "number" then -- AddSlider(name, min, max, default, callback)
+                        o = {Min = o, Max = max, Default = default, Callback = callback}
+                    end
                     local step = o.Rounding and 10 ^ -o.Rounding or 1
                     return build.slider(h, o.Text or id, o.Min, o.Max, o.Default, step, o.Callback, id)
                 end,
+                AddKeybind = function(h, id, o)
+                    o = o or {}
+                    return build.keybind(h, o.Text or id, o.Default, function() call(o.Callback) end,
+                        o.ChangedCallback, id)
+                end,
                 AddDropdown = function(h, id, o)
+                    if o.Values == nil and o.Options ~= nil then
+                        o = table.clone(o)
+                        o.Values = o.Options
+                    end
                     if o.SpecialType == "Player" or o.SpecialType == "Team" then
                         local service = game:GetService(o.SpecialType == "Player" and "Players" or "Teams")
                         local list = {}
@@ -8840,7 +8979,8 @@ do
             }
             -- элементы из DependencyBox попадают в ту же группу и видны всегда
             local function groupbox(holder)
-                local group = sectionMethods({}, holder, names)
+                local group = sectionMethods({}, holder, names, {AddToggle = "st", AddCheckbox = "st",
+                    AddSlider = "st", AddKeybind = "st", AddDropdown = "st", AddInput = "st"})
                 local function inner()
                     warning("зависимые блоки показаны всегда")
                     local child = groupbox(holder)
@@ -8860,7 +9000,7 @@ do
                     AddTab = function(_, t, icon)
                         if type(t) == "table" then t, icon = t.Name, t.Icon end
                         local holder = makeTab(t, icon)
-                        local function group(_, title) return box(holder, title) end
+                        local function group(_, title) return box(holder, caption(title)) end
                         local function tabbox()
                             return safe({AddTab = group}, "Tabbox")
                         end
@@ -8871,10 +9011,15 @@ do
                 }, "Window")
             end
             lib.Notify = function(_, a, b)
-                if type(a) == "table" then notify(a.Title, a.Description, a.Time)
+                if type(a) == "table" then
+                    notify(a.Title, a.Description or a.Content, a.Time or a.Duration)
                 else notify(library, a, b) end
             end
             lib.Unload = function() lib.Unloaded = true destroy() end
+            lib.Toggle = function()
+                local window = shared.window
+                if window and window.Root then window.Root.Visible = not window.Root.Visible end
+            end
             lib.OnUnload = function() end
             lib.SetWatermark = function() end
             lib.SetWatermarkVisibility = function() end
@@ -8908,14 +9053,16 @@ do
                 end,
                 NewLabel = function(h, text) return build.label(h, text) end,
             }
+            local shapes = {NewButton = 3, NewToggle = 3, NewSlider = 5, NewTextBox = 3, NewKeybind = 4,
+                NewDropdown = 4, NewColorPicker = 4}
             local lib = {}
             lib.CreateLib = function(title)
                 makeWindow(title)
                 return safe({NewTab = function(_, name)
                     local holder = makeTab(name)
                     return safe({NewSection = function(_, title2)
-                        holder.new(title2)
-                        return safe(sectionMethods({}, holder, names), "Section")
+                        holder.new(caption(title2))
+                        return safe(sectionMethods({}, holder, names, shapes), "Section")
                     end}, "Tab")
                 end}, "Window")
             end
@@ -8953,12 +9100,14 @@ do
                 Divider = build.divider,
                 Space = function() return safe({}, "Space") end,
             }
+            local shapes = {Button = "t", Toggle = "t", Slider = "t", Input = "t", Dropdown = "t",
+                Keybind = "t", Colorpicker = "t"}
             local function makeWindTab(o)
-                local holder = makeTab(o.Title, o.Icon)
-                local tab = sectionMethods({Select = function() end}, holder, names)
+                local holder = makeTab(caption(o), type(o) == "table" and o.Icon or nil)
+                local tab = sectionMethods({Select = function() end}, holder, names, shapes)
                 tab.Section = function(_, s)
-                    holder.new(s and s.Title)
-                    return safe(sectionMethods({}, holder, names), "Section")
+                    holder.new(caption(s))
+                    return safe(sectionMethods({}, holder, names, shapes), "Section")
                 end
                 return safe(tab, "Tab")
             end
@@ -8983,7 +9132,7 @@ do
                 window.Destroy = destroy
                 return safe(window, "Window")
             end
-            lib.Notify = function(_, o) notify(o.Title, o.Content, o.Duration) end
+            lib.Notify = function(_, ...) notify(...) end
             return safe(lib, library)
         end
 
@@ -9083,9 +9232,11 @@ do
                 makeWindow(o and o.Name)
                 return safe({
                     Tab = function(_, t)
-                        return safe(sectionMethods({}, makeTab(t.Name, t.Icon), names), "Tab")
+                        return safe(sectionMethods({}, makeTab(caption(t), type(t) == "table" and t.Icon or nil),
+                            names, {Button = "t", Toggle = "t", Slider = "t", Textbox = "t", Dropdown = "t",
+                                Keybind = "t", ColorPicker = "t"}), "Tab")
                     end,
-                    Notification = function(_, t) notify(t.Title, t.Text, t.Duration) end,
+                    Notification = function(_, ...) notify(...) end,
                     Credit = function() end,
                     set_status = function() end,
                 }, "Window")
@@ -9118,7 +9269,8 @@ do
                 local holder = makeTab(title)
                 return safe({NewSection = function(_, name)
                     holder.new(name)
-                    return safe(sectionMethods({}, holder, names), "Section")
+                    return safe(sectionMethods({}, holder, names, {CreateButton = 2, CreateTextbox = 2,
+                        CreateToggle = 2, CreateDropdown = 4, CreateSlider = 6, CreateColorPicker = 3}), "Section")
                 end}, "Window")
             end
             return safe(lib, library)
