@@ -75,3 +75,65 @@ window:SearchFunctions("Kill Aura")
 Спасибо за поддержку! Это небольшое обновление, и дальнейшие улучшения ещё впереди.
 
 #BollUI #BollUIv723 #Roblox #Luau #RobloxScripting #SearchAPI #UILibrary #NewUpdate #OpenSource
+## Что нового в Boll UI 7.24R / What's new in Boll UI 7.24R
+
+### Загрузка / Loading
+```lua
+-- свои тексты уведомлений, ДО загрузки / custom notification texts, BEFORE loading
+getgenv().BollMessages = { Loaded = "Ready to go" }
+
+local BollUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Diw-grif/Boll-UI/refs/heads/main/Boll_UI_Gen3_v7.24R.lua"))()
+
+-- или после загрузки / or after loading
+BollUI.Messages.Translated = "Elements moved: "
+BollUI.Messages.Failed = "Failed at stage "
+```
+
+### Swallow
+🇷🇺 Принимает raw-ссылки, GitHub blob, Gist, Pastebin, ScriptBlox и страницы, где код есть прямо в HTML. Хаб до 32 500 строк.
+
+🇬🇧 Accepts raw links, GitHub blob, Gist, Pastebin, ScriptBlox and pages with the code right in the HTML. Hubs up to 32,500 lines.
+
+```lua
+local report = BollUI:Swallow("link", {
+    Quiet = 2,    -- тишина после конца скрипта, с / silence after the script ends, s
+    Stall = 8,    -- тишина, если скрипт в цикле / silence while the script loops
+    Timeout = 90, -- максимум ожидания / maximum wait
+})
+
+print(report.Ok, report.Library, report.Translated)
+print(report.Lines, report.SourceURL)
+print(report.Error)
+print(table.concat(report.Missing, ", "))
+print(table.concat(report.Warnings, "\n"))
+```
+
+### Код без запуска / Get code without running
+```lua
+local code, err, final = BollUI.FetchSource("link")
+
+BollUI.NormalizeURL("link")      -- raw-адрес / raw address
+BollUI.IsHTML(text)              -- веб-страница? / is it a web page?
+BollUI.ExtractLuaFromHTML(page)  -- Lua из страницы / Lua from the page, or nil
+```
+
+### Компактный режим / Compact mode
+🇷🇺 Во вкладке с большим числом функций они становятся в две колонки.
+
+🇬🇧 Tabs with many functions switch to two columns.
+
+```lua
+BollUI.CompactAt = 12       -- порог, по умолчанию 8 / threshold, default 8
+BollUI.CompactMode = false  -- выключить / turn off
+```
+
+### Пасхалки / Easter eggs
+```lua
+window:ShowEasterEgg("hero")
+window:ShowEasterEgg("wizard")
+-- после Swallow / after Swallow: report.Window:ShowEasterEgg("wizard")
+```
+
+### Ещё / Also
+- 🇷🇺 Тема по умолчанию Midnight. Swallow переносит картинки и элементы из DependencyBox. Меню открывается и закрывается плавнее.
+- 🇬🇧 Default theme is Midnight. Swallow carries over images and DependencyBox elements. The menu opens and closes more smoothly.
