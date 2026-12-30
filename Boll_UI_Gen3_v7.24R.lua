@@ -9606,12 +9606,6 @@ do
 
         local MAX_LINES = 32500
         local function linesIn(text) return select(2, string.gsub(text, "\n", "")) + 1 end
-        -- обычные ссылки на GitHub и Pastebin превращаем в raw
-        local function rawLink(url)
-            url = string.gsub(url, "^https?://github%.com/([^/]+/[^/]+)/blob/", "https://raw.githubusercontent.com/%1/")
-            url = string.gsub(url, "^https?://pastebin%.com/(%w%w%w%w%w%w%w%w)$", "https://pastebin.com/raw/%1")
-            return url
-        end
         local function fetch(url, ...)
             local problem
             for attempt = 1, 3 do
@@ -9627,9 +9621,18 @@ do
         local ok, problem = pcall(function()
             stage(1)
             local code = source
-            if string.match(source, "^https?://%S+$") then code = fetch(rawLink(source)) end
-            if string.match(code, "^%s*<") or string.match(code, "^\239\187\191%s*<") then
-                error("по ссылке веб-страница, а не код: нужна raw-ссылка на сам скрипт", 0)
+            if string.match(source, "^%s*https?://%S+%s*$") then
+                local text, failure, final = BollUI.FetchSource(source)
+                report.SourceURL = final
+                if not text then error(failure, 0) end
+                code = text
+                local lower = string.lower(final)
+                if not string.find(lower, "raw") and not string.find(lower, "%.lua") then
+                    table.insert(report.Warnings, "проверь источник: ссылка не raw, " .. final)
+                end
+            elseif BollUI.IsHTML(source) then
+                code = BollUI.ExtractLuaFromHTML(source)
+                if not code then error("в переданной странице нет Lua-кода", 0) end
             end
             report.Lines = linesIn(code)
             if report.Lines > MAX_LINES then
@@ -9695,6 +9698,7 @@ do
                 if name == "Addon" then return "__BollAddon" end
                 if name == report.Library then return "__BollShim" end
                 -- имени в ссылке нет: проверяем, что внутри файла
+                url = BollUI.NormalizeURL(url)
                 local body = fetch(url, ...)
                 if detectSource(body) then return "__BollShim" end
                 return body
@@ -9703,6 +9707,10 @@ do
                 if text == "__BollShim" then return function() return shim end end
                 if text == "__BollAddon" then return function() return addon end end
                 if type(text) ~= "string" then return loadstring(text, ...) end
+                if BollUI.IsHTML(text) then
+                    text = BollUI.ExtractLuaFromHTML(text)
+                    if not text then return nil, "Boll Swallow: вместо части хаба пришла страница без кода" end
+                end
                 -- каждая часть проверяется так же, как основной код
                 if not options.AllowRisky then
                     local lowered = string.lower(text)
@@ -9962,6 +9970,165 @@ do
         end)
         if not ok then warn("[Boll UI] freeze: " .. tostring(problem)) end
     end
+end
+
+-- загрузка исходника: raw-ссылки, веб-ссылки и код, вшитый в страницу
+do
+    local function normalizeURL(url)
+        url = string.match(url, "^%s*(.-)%s*$")
+        url = string.gsub(url, "#.*$", "")
+        local rules = {
+            {"^https?://github%.com/([^/]+/[^/]+)/blob/([^?]+).*$", "https://raw.githubusercontent.com/%1/%2"},
+            {"^https?://github%.com/([^/]+/[^/]+)/raw/([^?]+).*$", "https://raw.githubusercontent.com/%1/%2"},
+            {"^https?://gist%.github%.com/([^/]+/%x+)/?$", "https://gist.githubusercontent.com/%1/raw"},
+            {"^https?://w?w?w?%.?pastebin%.com/(%w%w%w%w%w%w%w%w)/?$", "https://pastebin.com/raw/%1"},
+            {"^https?://w?w?w?%.?scriptblox%.com/script/([^/?]+).*$", "https://scriptblox.com/api/script/raw/%1"},
+        }
+        for _, rule in ipairs(rules) do
+            local result, count = string.gsub(url, rule[1], rule[2])
+            if count > 0 then return result end
+        end
+        return url
+    end
+
+    local function trim(text)
+        text = string.gsub(text, "^\239\187\191", "")
+        return (string.gsub(text, "^%s+", ""))
+    end
+    -- Lua не может начинаться с "<", поэтому строки вроде "<body>" внутри кода не мешают
+    local function isHTML(text) return string.sub(trim(text), 1, 1) == "<" end
+
+    local function character(number)
+        local ok, result = pcall(utf8.char, number)
+        return ok and result or ""
+    end
+    local NAMED = {lt = "<", gt = ">", quot = '"', apos = "'", amp = "&", nbsp = " "}
+    local function decodeEntities(text)
+        text = string.gsub(text, "&(#?%w+);", function(name)
+            if NAMED[name] then return NAMED[name] end
+            local hex = string.match(name, "^#[xX](%x+)$")
+            if hex then return character(tonumber(hex, 16)) end
+            local decimal = string.match(name, "^#(%d+)$")
+            if decimal then return character(tonumber(decimal)) end
+            return nil
+        end)
+        return (string.gsub(text, "\194\160", " "))
+    end
+
+    -- разбирает JSON-строку, начиная сразу после открывающей кавычки
+    local SIMPLE = {n = "\n", t = "\t", r = "", b = "", f = "", ['"'] = '"', ["\\"] = "\\", ["/"] = "/"}
+    local function jsonString(text, i)
+        local parts = {}
+        while true do
+            local at = string.find(text, '[\\"]', i)
+            if not at then return nil end
+            table.insert(parts, string.sub(text, i, at - 1))
+            if string.sub(text, at, at) == '"' then return table.concat(parts) end
+            local nextChar = string.sub(text, at + 1, at + 1)
+            if nextChar == "u" then
+                local number = tonumber(string.sub(text, at + 2, at + 5), 16)
+                if not number then return nil end
+                i = at + 6
+                local low = tonumber(string.match(text, "^\\u([Dd][C-Fc-f]%x%x)", i) or "", 16)
+                if number >= 0xD800 and number <= 0xDBFF and low then
+                    number = 0x10000 + (number - 0xD800) * 0x400 + (low - 0xDC00)
+                    i += 6
+                end
+                table.insert(parts, character(number))
+            else
+                table.insert(parts, SIMPLE[nextChar] or nextChar)
+                i = at + 2
+            end
+        end
+    end
+
+    local MARKS = {
+        {"%f[%w_]local%f[^%w_]", 2}, {"%f[%w_]function%f[^%w_]", 2}, {"%f[%w_]end%f[^%w_]", 1},
+        {"game:", 4}, {"game%.", 2}, {"loadstring", 5}, {"getservice", 3},
+        {"rayfield", 3}, {"orion", 3}, {"obsidian", 3}, {"linoria", 3}, {"fluent", 3}, {"windui", 3},
+        {"%f[%w_]var%f[^%w_]", -3}, {"%f[%w_]const%f[^%w_]", -3}, {"===", -4}, {"</", -2},
+    }
+    local function score(text)
+        local lower, total = string.lower(text), 0
+        for _, mark in ipairs(MARKS) do
+            local _, count = string.gsub(lower, mark[1], "")
+            total += math.min(count, 30) * mark[2]
+        end
+        return total
+    end
+
+    local function extractLuaFromHTML(page)
+        local found = {}
+        local function add(text)
+            if text and #text > 10 and #found < 200 then table.insert(found, text) end
+        end
+        local lower = string.lower(page)
+        for _, tag in ipairs({"textarea", "pre", "code"}) do
+            local from = 1
+            while true do
+                local _, open = string.find(lower, "<" .. tag .. "%f[%W][^>]*>", from)
+                if not open then break end
+                local close = string.find(lower, "</" .. tag .. ">", open + 1, true)
+                if not close then break end
+                local inner = string.sub(page, open + 1, close - 1)
+                if tag ~= "textarea" then
+                    -- подсветка синтаксиса: убираем теги, переносы сохраняем
+                    inner = string.gsub(inner, "<br%s*/?>", "\n")
+                    inner = string.gsub(inner, "</?%a[^<>]*>", "")
+                end
+                add(decodeEntities(inner))
+                from = close + 1
+            end
+        end
+        for _, attribute in ipairs({"data%-code", "data%-source"}) do
+            for value in string.gmatch(page, attribute .. '%s*=%s*"([^"]*)"') do add(decodeEntities(value)) end
+            for value in string.gmatch(page, attribute .. "%s*=%s*'([^']*)'") do add(decodeEntities(value)) end
+        end
+        for _, key in ipairs({"code", "source", "content", "script"}) do
+            local from = 1
+            while true do
+                local _, open = string.find(page, '"' .. key .. '"%s*:%s*"', from)
+                if not open then break end
+                add(jsonString(page, open + 1))
+                from = open + 1
+            end
+        end
+
+        local best, bestScore = nil, 3
+        for _, text in ipairs(found) do
+            local points = score(text)
+            -- только компиляция, код не выполняется
+            if points > bestScore and (not loadstring or loadstring(text)) then
+                best, bestScore = text, points
+            end
+        end
+        return best
+    end
+
+    -- возвращает: исходник или nil, ошибку или nil, итоговый адрес
+    local function fetchSource(url)
+        local final = normalizeURL(url)
+        local body, problem
+        for attempt = 1, 3 do
+            local got, result = pcall(game.HttpGet, game, final)
+            if got then body = result break end
+            problem = result
+            if attempt < 3 then task.wait(attempt) end
+        end
+        if not body then return nil, "не скачалось: " .. tostring(problem), final end
+        local first = string.sub(trim(body), 1, 1)
+        -- "{" в начале: ответ API в формате JSON
+        if first ~= "<" and first ~= "{" then return body, nil, final end
+        local code = extractLuaFromHTML(body)
+        if code then return code, nil, final end
+        return nil, "на странице нет Lua-кода (сайт может подгружать его скриптом): "
+            .. "нужна raw-ссылка, API-адрес сайта или сам текст скрипта", final
+    end
+
+    BollUI.NormalizeURL = normalizeURL
+    BollUI.IsHTML = isHTML
+    BollUI.ExtractLuaFromHTML = extractLuaFromHTML
+    BollUI.FetchSource = fetchSource
 end
 
 return exportedBollUI
