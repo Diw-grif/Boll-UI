@@ -1,8 +1,8 @@
 --[[
-    Boll UI v7.23
+    Boll UI v7.24
 ]]
 
-local BOLL_BUILD = "7.23R"
+local BOLL_BUILD = "7.24"
 local previousBollUI
 pcall(function()
     local environment = _G
