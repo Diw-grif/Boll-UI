@@ -9606,6 +9606,12 @@ do
 
         local MAX_LINES = 32500
         local function linesIn(text) return select(2, string.gsub(text, "\n", "")) + 1 end
+        -- обычные ссылки на GitHub и Pastebin превращаем в raw
+        local function rawLink(url)
+            url = string.gsub(url, "^https?://github%.com/([^/]+/[^/]+)/blob/", "https://raw.githubusercontent.com/%1/")
+            url = string.gsub(url, "^https?://pastebin%.com/(%w%w%w%w%w%w%w%w)$", "https://pastebin.com/raw/%1")
+            return url
+        end
         local function fetch(url, ...)
             local problem
             for attempt = 1, 3 do
@@ -9621,7 +9627,10 @@ do
         local ok, problem = pcall(function()
             stage(1)
             local code = source
-            if string.match(source, "^https?://%S+$") then code = fetch(source) end
+            if string.match(source, "^https?://%S+$") then code = fetch(rawLink(source)) end
+            if string.match(code, "^%s*<") or string.match(code, "^\239\187\191%s*<") then
+                error("по ссылке веб-страница, а не код: нужна raw-ссылка на сам скрипт", 0)
+            end
             report.Lines = linesIn(code)
             if report.Lines > MAX_LINES then
                 error("в хабе " .. report.Lines .. " строк, предел " .. MAX_LINES, 0)
