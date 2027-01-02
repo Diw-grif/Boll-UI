@@ -70,8 +70,13 @@ local function make(class, props, parent)
     return object
 end
 
+local motion = {on = true, speed = 1}
 local function tween(object, seconds, goal, style, direction)
-    TweenService:Create(object, TweenInfo.new(seconds, style or Enum.EasingStyle.Quint,
+    if not motion.on then
+        for key, value in pairs(goal) do object[key] = value end
+        return
+    end
+    TweenService:Create(object, TweenInfo.new(seconds / motion.speed, style or Enum.EasingStyle.Quint,
         direction or Enum.EasingDirection.Out), goal):Play()
 end
 
@@ -279,7 +284,14 @@ local function splash(gui, title, done)
 end
 
 ---------------------------------------------------------------- окно
+-- свои функции: сначала Boll:Ignite(), потом Boll:CreateWindow(...)
+function Boll:Ignite()
+    self._ignited = true
+    return self
+end
+
 function Boll:CreateWindow(options)
+    self._ignited = true
     options = options or {}
     local env = (getgenv and getgenv()) or _G
     if env.BollGen4 then pcall(function() env.BollGen4:Destroy() end) end
@@ -448,25 +460,31 @@ function Boll:CreateWindow(options)
     mark(44, opener)
 
     local open, stamp, loading = true, 0, true
+    local toggleImpl
     function window:Toggle()
         if loading then return end
         open = not open
         stamp += 1
-        local mine = stamp
-        if open then
-            root.Visible, opener.Visible = true, false
-            tween(scale, 0.35, {Scale = fit}, Enum.EasingStyle.Back)
-        else
-            tween(scale, 0.18, {Scale = fit * 0.85})
-            task.delay(0.16, function()
-                if mine == stamp then root.Visible, opener.Visible = false, true end
-            end)
-        end
+        toggleImpl(open, stamp)
     end
     close.Activated:Connect(function() window:Toggle() end)
 
     -- перетаскивание и ползунки
     local drag, slide, travelled = nil, nil, 0
+    local glide, home = {}, root.Position
+    -- окно не прыгает за пальцем, а мягко догоняет его (одинаково при любом FPS)
+    table.insert(connections, RunService.RenderStepped:Connect(function(dt)
+        local alpha = motion.on and 1 - math.exp(-dt * 22 * motion.speed) or 1
+        for target, s in pairs(glide) do
+            s.x += (s.gx - s.x) * alpha
+            s.y += (s.gy - s.y) * alpha
+            if math.abs(s.gx - s.x) < 0.5 and math.abs(s.gy - s.y) < 0.5 then
+                s.x, s.y = s.gx, s.gy
+                glide[target] = nil
+            end
+            target.Position = UDim2.new(s.sx, math.floor(s.x + 0.5), s.sy, math.floor(s.y + 0.5))
+        end
+    end))
     local function startDrag(handle, target)
         handle.InputBegan:Connect(function(input)
             if isPress(input) then
@@ -481,6 +499,31 @@ function Boll:CreateWindow(options)
         if travelled < 8 then window:Toggle() end
     end)
 
+    -- меню плавно втягивается в круглую кнопку и вылетает из неё
+    function toggleImpl(show, mine)
+        glide[root] = nil
+        local spot = opener.Position + UDim2.fromOffset(27, 27)
+        local style = Enum.EasingStyle.Quint
+        if show then
+            if not root.Visible then
+                root.Position, scale.Scale = spot, 0.08
+            end
+            root.Visible, opener.Visible = true, false
+            tween(root, 0.55, {Position = home}, style)
+            tween(scale, 0.55, {Scale = fit}, style)
+        else
+            tween(root, 0.4, {Position = spot}, style, Enum.EasingDirection.InOut)
+            tween(scale, 0.4, {Scale = 0.08}, style, Enum.EasingDirection.InOut)
+            task.delay(0.38 / motion.speed, function()
+                if mine ~= stamp then return end
+                root.Visible, opener.Visible = false, true
+                local pop = opener:FindFirstChildOfClass("UIScale") or make("UIScale", {}, opener)
+                pop.Scale = 0.4
+                tween(pop, 0.4, {Scale = 1}, Enum.EasingStyle.Back)
+            end)
+        end
+    end
+
     local listening
     table.insert(connections, UIS.InputChanged:Connect(function(input)
         local mouse = input.UserInputType == Enum.UserInputType.MouseMovement
@@ -490,7 +533,15 @@ function Boll:CreateWindow(options)
         elseif drag and (mouse or input == drag.input) then
             local d = input.Position - drag.from
             travelled = math.max(travelled, d.Magnitude)
-            drag.target.Position = drag.start + UDim2.fromOffset(d.X, d.Y)
+            local start, target = drag.start, drag.target
+            local gx, gy = start.X.Offset + d.X, start.Y.Offset + d.Y
+            local s = glide[target]
+            if not s then
+                s = {x = target.Position.X.Offset, y = target.Position.Y.Offset}
+                glide[target] = s
+            end
+            s.sx, s.sy, s.gx, s.gy = start.X.Scale, start.Y.Scale, gx, gy
+            if target == root then home = UDim2.new(start.X.Scale, gx, start.Y.Scale, gy) end
         end
     end))
     table.insert(connections, UIS.InputEnded:Connect(function(input)
@@ -516,13 +567,15 @@ function Boll:CreateWindow(options)
     local function showTabs()
         for _, tab in ipairs(window.Tabs) do
             local active = tab == current
-            tween(tab.button, 0.2, {BackgroundTransparency = active and 0 or 1})
+            tween(tab.button, 0.35, {BackgroundTransparency = active and 0 or 1})
             tab.tint(active and WHITE or theme.icon)
         end
     end
     table.insert(refreshers, showTabs)
 
     local function select(tab)
+        local from = table.find(window.Tabs, current) or 0
+        local side = (table.find(window.Tabs, tab) or 1) >= from and 1 or -1
         current = tab
         for _, other in ipairs(window.Tabs) do other.page.Visible = other == tab end
         showTabs()
@@ -531,8 +584,8 @@ function Boll:CreateWindow(options)
         local tint
         chipIcon, tint = picture(tab.icon, 20, chip, {LayoutOrder = 1})
         tint(WHITE)
-        tab.page.Position = UDim2.fromOffset(34, 52)
-        tween(tab.page, 0.3, {Position = UDim2.fromOffset(10, 52)})
+        tab.page.Position = UDim2.fromOffset(10 + 60 * side, 52)
+        tween(tab.page, 0.45, {Position = UDim2.fromOffset(10, 52)})
         if window.Search then window.Search.Text = "" end
         local index = 0
         for _, child in ipairs(tab.page:GetChildren()) do
@@ -702,7 +755,7 @@ function Boll:CreateWindow(options)
                 Size = UDim2.fromOffset(16, 16)}, track)
             make("UICorner", {CornerRadius = UDim.new(1, 0)}, knob)
             local function show()
-                tween(track, 0.2, {BackgroundColor3 = element.Value and theme.accent or theme.bg})
+                tween(track, 0.3, {BackgroundColor3 = element.Value and theme.accent or theme.bg})
                 tween(knob, 0.3, {Position = UDim2.fromOffset(element.Value and 25 or 3, 3)}, Enum.EasingStyle.Back)
             end
             table.insert(refreshers, show)
@@ -727,7 +780,7 @@ function Boll:CreateWindow(options)
             local fill = box("Frame", "accent", 4, {Size = UDim2.fromScale(0, 1)}, track)
             local function show()
                 number.Text = tostring(element.Value) .. (o.Suffix and " " .. o.Suffix or "")
-                fill.Size = UDim2.fromScale((element.Value - low) / math.max(high - low, 1e-6), 1)
+                tween(fill, 0.18, {Size = UDim2.fromScale((element.Value - low) / math.max(high - low, 1e-6), 1)})
             end
             function element:Set(value)
                 local step = o.Increment or 1
@@ -766,7 +819,7 @@ function Boll:CreateWindow(options)
                 local shown = element.Value
                 if multi then shown = #shown > 0 and table.concat(shown, ", ") or nil end
                 chosen.Text = tostring(shown or "—") .. (expanded and "  ▲" or "  ▼")
-                tween(object, 0.2, {Size = UDim2.new(1, 0, 0, expanded and 46 + #list * 34 or 42)})
+                tween(object, 0.4, {Size = UDim2.new(1, 0, 0, expanded and 46 + #list * 34 or 42)})
             end
             function element:Set(value)
                 element.Value = value
@@ -853,10 +906,10 @@ function Boll:CreateWindow(options)
                 element.Value = Color3.fromHSV(h, s, v)
                 swatch.BackgroundColor3 = element.Value
                 swatch.BackgroundTransparency = 1 - element.Alpha
-                parts[1].knob.Position = UDim2.fromScale(h, 0.5)
-                parts[2].knob.Position = UDim2.fromScale(s, 0.5)
-                parts[3].knob.Position = UDim2.fromScale(v, 0.5)
-                parts[4].knob.Position = UDim2.fromScale(element.Alpha, 0.5)
+                tween(parts[1].knob, 0.14, {Position = UDim2.fromScale(h, 0.5)})
+                tween(parts[2].knob, 0.14, {Position = UDim2.fromScale(s, 0.5)})
+                tween(parts[3].knob, 0.14, {Position = UDim2.fromScale(v, 0.5)})
+                tween(parts[4].knob, 0.14, {Position = UDim2.fromScale(element.Alpha, 0.5)})
                 parts[2].gradient.Color = ColorSequence.new(WHITE, Color3.fromHSV(h, 1, 1))
                 parts[3].gradient.Color = ColorSequence.new(BLACK, Color3.fromHSV(h, s, 1))
                 parts[4].gradient.Color = ColorSequence.new(BLACK, element.Value)
@@ -898,7 +951,7 @@ function Boll:CreateWindow(options)
             end
             head.Activated:Connect(function()
                 expanded = not expanded
-                tween(object, 0.2, {Size = UDim2.new(1, 0, 0, expanded and 158 or 42)})
+                tween(object, 0.4, {Size = UDim2.new(1, 0, 0, expanded and 158 or 42)})
             end)
             show()
             return flag(o, element, "color")
@@ -1521,5 +1574,39 @@ function Boll:CreateWindow(options)
     env.BollGen4 = window
     return window
 end
+
+---------------------------------------------------------------- автозапуск
+-- запустили только ссылку: открывается пробное меню с загрузкой
+function Boll:Demo()
+    local window = self:CreateWindow({Name = "Boll UI"})
+    local home = window:CreateTab("Главная", "home")
+    home:CreateSection("ПРОВЕРКА")
+    home:CreateButton({Name = "Уведомление", Callback = function()
+        window:Notify({Title = "Boll UI", Content = "Всё работает"})
+    end})
+    home:CreateToggle({Name = "Переключатель"})
+    home:CreateSlider({Name = "Слайдер", Range = {0, 100}, CurrentValue = 40})
+    home:CreateDropdown({Name = "Список", Options = {"Один", "Два", "Три"}})
+    home:CreateColorPicker({Name = "Цвет", Color = rgb(140, 72, 226)})
+    home:CreateSegment({Name = "Режим", Options = {"Мягко", "Средне", "Быстро"}})
+    local settings = window:CreateTab("Настройки", "gear")
+    settings:CreateDropdown({Name = "Тема", Options = {"Midnight", "Crimson", "Terra"},
+        Callback = function(name) window:SetTheme(name) end})
+    window:CreateTab("Визуал", "eye"):CreateLabel("Пустая вкладка")
+    return window
+end
+
+task.delay(0.3, function()
+    local env = (getgenv and getgenv()) or _G
+    if Boll._ignited or env.BollNoDemo then return end
+    local ok, err = pcall(function() Boll:Demo() end)
+    if not ok then
+        warn("[Boll UI] запуск: " .. tostring(err))
+        pcall(function()
+            game:GetService("StarterGui"):SetCore("SendNotification",
+                {Title = "Boll UI: ошибка", Text = tostring(err), Duration = 20})
+        end)
+    end
+end)
 
 return Boll
